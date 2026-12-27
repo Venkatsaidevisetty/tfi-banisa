@@ -9,9 +9,12 @@ const ROOT = 'tfibanisa/v1';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PING_MS = 5000;
 const STALE_MS = 16000;
+const NO_ANSWER_MS = 8000;
+const OFFLINE_MS = 3000;
 
 const random = (n) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => LETTERS[x % LETTERS.length]).join('');
 export const newPlayerId = () => random(20);
+export const possibleCode = (code) => code.length === 5 && [...code].every((c) => LETTERS.includes(c));
 // The first character of a room code says which broker the room lives on.
 const brokerFor = (code) => BROKERS[LETTERS.indexOf(code[0]) % BROKERS.length];
 
@@ -72,13 +75,43 @@ function listen(client, topic, handler) {
   });
 }
 
+// Reports when this device loses the relay, but not a blip that mends itself.
+function watchOffline(client, onOffline) {
+  let timer = null;
+  const check = () => {
+    clearTimeout(timer);
+    if (client.connected && navigator.onLine !== false) onOffline(false);
+    else timer = setTimeout(() => onOffline(true), OFFLINE_MS);
+  };
+  client.on('connect', check);
+  client.on('close', check);
+  window.addEventListener('online', check);
+  window.addEventListener('offline', check);
+  return () => {
+    clearTimeout(timer);
+    client.off('connect', check);
+    client.off('close', check);
+    window.removeEventListener('online', check);
+    window.removeEventListener('offline', check);
+  };
+}
+
+// Only one tab may run a room. The newest one wins, so a reload never locks you out.
+function holdRoom(code, onTaken) {
+  if (!navigator.locks) return () => {};
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  navigator.locks.request(`tfi-banisa-${code}`, { steal: true }, () => held).catch(onTaken);
+  return release;
+}
+
 // Lets the last messages out before closing.
 function hangUp(client) {
   client.end();
   setTimeout(() => client.end(true), 3000);
 }
 
-export async function hostRoom({ name, saved, onView, onError }) {
+export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken }) {
   let client;
   let game = saved?.game;
   const id = saved?.id || newPlayerId();
@@ -143,7 +176,20 @@ export async function hostRoom({ name, saved, onView, onError }) {
   client.on('connect', broadcast);
   const timer = setInterval(broadcast, PING_MS);
   broadcast();
-  const release = keepAwake();
+  const sleep = keepAwake();
+  const unwatch = watchOffline(client, (offline) => onStatus(offline ? 'offline' : ''));
+  const stop = () => {
+    sleep();
+    unwatch();
+    unlock();
+    clearInterval(timer);
+  };
+  const unlock = holdRoom(game.code, () => {
+    stop();
+    client.end(true);
+    try { sessionStorage.removeItem(KEY); } catch { /* private mode */ }
+    onTaken();
+  });
 
   return {
     id,
@@ -164,8 +210,7 @@ export async function hostRoom({ name, saved, onView, onError }) {
       broadcast();
     },
     close() {
-      release();
-      clearInterval(timer);
+      stop();
       game.players.filter((p) => p.id !== id)
         .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: 'The host closed the room.' }));
       hangUp(client);
@@ -173,32 +218,39 @@ export async function hostRoom({ name, saved, onView, onError }) {
   };
 }
 
-export async function joinRoom({ code, name, id = newPlayerId(), onView, onError, onRefused, onHostSilent }) {
+export async function joinRoom({ code, name, id = newPlayerId(), onView, onError, onRefused, onStatus }) {
   const client = await connect(brokerFor(code));
   const base = `${ROOT}/${code}`;
   let heard = 0;
   // A move is repeated until the host answers: it is lost if the host's phone was asleep.
   let pending = null;
   let closed = false;
-  const startedAt = Date.now();
+  let offline = false;
+  // The host is given time to answer after each connection.
+  let since = Date.now();
   const tell = (message) => send(client, `${base}/host`, { ...message, id });
   listen(client, `${base}/p/${id}`, (message) => {
     if (closed) return;
     heard = Date.now();
     if (message.type === 'view') {
       if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing')) pending = null;
-      save({ host: false, id, code, name }); onHostSilent(false); onView(message.view);
+      save({ host: false, id, code, name }); if (!offline) onStatus(''); onView(message.view);
     }
     else if (message.type === 'error') { pending = null; onError(message.error); }
     else if (message.type === 'refused') onRefused(message.error);
   });
   const hello = () => { if (!closed) tell({ type: 'join', name }); };
-  client.on('connect', hello);
+  client.on('connect', () => { since = Date.now(); hello(); });
   hello();
   const timer = setInterval(() => {
     if (!heard) hello(); else tell(pending || { type: 'ping' });
-    if (Date.now() - (heard || startedAt) > STALE_MS) onHostSilent(true);
+    if (offline || !client.connected) return;
+    if (Date.now() - Math.max(heard, since) > (heard ? STALE_MS : NO_ANSWER_MS)) onStatus(heard ? 'silent' : 'nobody');
   }, PING_MS);
+  const unwatch = watchOffline(client, (is) => {
+    if (is !== offline) onStatus(is ? 'offline' : '');
+    offline = is;
+  });
 
   return {
     id,
@@ -207,6 +259,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
     close() {
       closed = true;
+      unwatch();
       clearInterval(timer);
       tell({ type: 'leave' });
       hangUp(client);

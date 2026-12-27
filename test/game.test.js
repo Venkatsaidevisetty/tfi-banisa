@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
-import { findMovie } from '../src/match.js';
+import { findMovie, titleWithYear } from '../src/match.js';
 import * as engine from '../src/engine.js';
 
 test('movie data is consistent', () => {
@@ -166,4 +166,23 @@ test('Tamil actors are dealt only when the host turns them on', () => {
     assert.equal(cards().length, CAST_IDS.length);
     assert.ok(!['karthi', 'dhanush', 'kamal', 'vishal'].includes(game.pile[0]));
   }
+});
+
+test('everyone is dealt a full hand, however many play', () => {
+  for (let players = 2; players <= engine.MAX_PLAYERS; players++) {
+    for (const size of engine.HAND_SIZES) {
+      const game = engine.createGame('AAAAA');
+      for (let i = 0; i < players; i++) engine.addPlayer(game, `p${i}`, `P${i}`);
+      engine.start(game, size);
+      const hands = game.players.map((p) => p.hand.length);
+      assert.ok(hands.every((n) => n === game.handSize), `${players} players, ${size} cards: ${hands}`);
+    }
+  }
+  assert.equal(engine.maxHand(8, 69), 7);
+  assert.equal(engine.maxHand(8, 73), 9);
+});
+
+test('a title shows its year once', () => {
+  assert.equal(titleWithYear(findMovie('Dookudu')), 'Dookudu (2011)');
+  assert.equal(titleWithYear(findMovie('Kushi', ['pk'])), 'Kushi (2001)');
 });

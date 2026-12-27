@@ -8,9 +8,9 @@ import { createCard } from './cards.js';
 import { animate, snapshot } from './motion.js';
 import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
-import { suggestTitles } from './match.js';
-import { HAND_SIZES } from './engine.js';
-import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId } from './net.js';
+import { suggestTitles, titleWithYear } from './match.js';
+import { HAND_SIZES, maxHand, deckIds } from './engine.js';
+import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -20,7 +20,7 @@ let view = null;
 let selected = null;
 let draft = '';
 let busy = false;
-let hostSilent = false;
+let status = ''; // offline | silent (the host stopped answering) | nobody (no host ever answered)
 let form = null;
 let handSize = 7;
 let reuse = false;
@@ -66,12 +66,26 @@ function resetMove() {
 function onView(next) {
   const changed = JSON.stringify(next) !== JSON.stringify(view);
   if (!changed) return;
-  if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) resetMove();
+  if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) {
+    // A card picked while waiting for your turn stays picked.
+    const keep = view?.phase === 'playing' && next.phase === 'playing' && view.turn !== view.me && next.hand.includes(selected) ? selected : null;
+    resetMove();
+    selected = keep;
+  }
   view = next;
   render();
 }
 const onError = (message) => { busy = false; toast(message); render(); };
-const onHostSilent = (silent) => { if (silent !== hostSilent) { hostSilent = silent; render(); } };
+const onStatus = (next) => { if (next !== status) { status = next; render(); } };
+function onTaken() {
+  session = null;
+  view = null;
+  status = '';
+  resetMove();
+  setUrl('');
+  render();
+  toast('This room is now running in another tab.');
+}
 
 function leave() {
   if (session && view?.me !== 0) rememberLeft(session.code, session.id);
@@ -79,7 +93,7 @@ function leave() {
   forgetSeat();
   session = null;
   view = null;
-  hostSilent = false;
+  status = '';
   resetMove();
   setUrl('');
   render();
@@ -111,8 +125,8 @@ async function open(start) {
   render();
 }
 
-const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, onError, onRefused, onHostSilent }));
-const host = (name, saved) => open(() => hostRoom({ name, saved, onView, onError }));
+const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, onError, onRefused, onStatus }));
+const host = (name, saved) => open(() => hostRoom({ name, saved, onView, onError, onStatus, onTaken }));
 
 function home() {
   const invited = roomFromUrl();
@@ -132,6 +146,7 @@ function home() {
     if (!value) return;
     if (code.value.trim().length !== 5) return toast('Room codes have 5 characters.');
     const room = code.value.trim().toUpperCase();
+    if (!possibleCode(room)) return toast('That code has a letter or number we never use, such as O, I, L, 0 or 1. Check it with the host.');
     guest(room, value, takeLeftId(room));
   };
   const create = () => { const value = named(); if (value) host(value); };
@@ -175,6 +190,8 @@ async function share() {
 
 function lobby() {
   const amHost = view.me === 0;
+  const most = maxHand(view.players.length, deckIds(tamil).length);
+  if (handSize > most) handSize = most;
   return h('section', { class: 'screen lobby' },
     h('div', { class: 'ticket' },
       h('h2', {}, 'Room code'),
@@ -187,10 +204,10 @@ function lobby() {
     amHost
       ? h('div', { class: 'panel' },
         h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
-          HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize }, String(n))))),
+          HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
           h('span', {}, 'Allow the same movie more than once')),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; } }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; render(); } }),
           h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
         h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize, reuse, tamil) },
           view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
@@ -219,7 +236,7 @@ function buildMoveForm() {
   };
   const suggest = () => {
     list.replaceChildren(...suggestTitles(draft).map((m) => h('li', {},
-      h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, `${m.title} (${m.year})`))));
+      h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, titleWithYear(m)))));
   };
   input.addEventListener('input', () => { draft = input.value; suggest(); });
   const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play), list);
@@ -257,7 +274,10 @@ const tableScreen = h('section', { class: 'screen table' });
 const handArea = h('div', { class: 'hand-area' });
 const handBox = h('div', { class: 'hand' });
 const handCards = new Map();
-let historyOpen = false;
+// These stay on the page too, so a screen reader announces the move and keeps its place.
+const lastLine = h('p', { 'aria-live': 'polite' });
+const historyList = h('ul');
+const historyBox = h('details', { class: 'history' }, h('summary', {}, 'Earlier moves'), historyList);
 
 function hand() {
   for (const id of handCards.keys()) if (!view.hand.includes(id)) handCards.delete(id);
@@ -278,26 +298,30 @@ function table() {
   const picking = mine && selected;
   const alone = view.players.filter((p) => !p.left).length < 2;
   tableScreen.classList.toggle('picking', Boolean(picking));
+  if (last) {
+    lastLine.className = `last ${last.kind}`;
+    if (lastLine.textContent !== last.text) lastLine.textContent = last.text;
+  }
+  historyList.replaceChildren(...[...view.log].reverse().map((entry) => h('li', { class: entry.kind }, entry.text)));
   place(handArea,
     picking && moveForm(),
     h('div', { class: 'turn-row' },
-      h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your cards' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
+      h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your turn' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
       mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, 'Pass and draw')),
     amHost && !mine && h('div', { class: 'host-row' },
-      h('button', { class: 'link', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
+      h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
     hand());
   return place(tableScreen,
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}` },
       h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, String(p.cards))))),
     h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
-    last && h('p', { class: `last ${last.kind}`, 'aria-live': 'polite' }, last.text),
+    last && lastLine,
     alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
     handArea,
-    h('details', { class: 'history', open: historyOpen, ontoggle: (e) => { historyOpen = e.target.open; } }, h('summary', {}, 'Earlier moves'),
-      h('ul', {}, [...view.log].reverse().map((entry) => h('li', { class: entry.kind }, entry.text)))),
-    h('button', { class: 'link', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
+    historyBox,
+    h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
 }
 
 function over() {
@@ -312,6 +336,12 @@ function over() {
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
 
+const STATUS = {
+  offline: 'You are offline. Reconnecting…',
+  silent: 'The host is not answering. Ask them to keep the game tab open.',
+  nobody: 'No answer from this room yet. Check the code, or ask the host to open the game. We will keep trying.',
+};
+
 function render() {
   const before = snapshot(app); // first, because table() reuses elements
   const focused = document.activeElement?.id;
@@ -321,7 +351,7 @@ function render() {
     : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
-    ...[hostSilent && h('p', { class: 'banner' }, 'The host is not answering. Ask them to keep the game tab open.'), screen].filter(Boolean));
+    status && h('p', { class: 'banner', role: 'status' }, STATUS[status]), screen);
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
   animate(app, before, view);
 }
