@@ -863,6 +863,7 @@ Temper_(film)|టెంపర్
 Tenali_Ramakrishna_BA._BL|తెనాలి రామకృష్ణ బిఏ.బిఎల్
 Terror_(2016_film)|టెర్రర్
 Thakita_Thakita|తకిట తకిట
+Thalaivii|తలైవి
 Thandel|తండేల్
 The_Girlfriend_(2025_film)|ది గర్ల్ఫ్రెండ్
 The_RajaSaab|ది రాజా సాబ్
@@ -1393,7 +1394,6 @@ Taxiwaala
 Tej I Love You
 Telugabbai
 Telusu Kada
-Thalaivii
 Thammudu
 Thank You Dear
 The God Must Be Crazy
