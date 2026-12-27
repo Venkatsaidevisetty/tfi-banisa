@@ -143,11 +143,12 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
 
   function apply(from, message) {
     // A move that was sent twice, or arrived after its turn ended, just gets the current state back.
-    if (from !== id && (message.type === 'play' || message.type === 'pass')
+    if (from !== id && ['play', 'pass', 'hint'].includes(message.type)
       && (game.phase !== 'playing' || message.turnNo !== game.turnNo)) return sendTo(from);
     let error = null;
     if (message.type === 'play') error = engine.play(game, from, message.turnNo, message.card, message.title);
     else if (message.type === 'pass') error = engine.pass(game, from, message.turnNo);
+    else if (message.type === 'hint') error = engine.hint(game, from, message.turnNo);
     else return;
     if (error) {
       if (from === id) onError(error);
@@ -174,7 +175,9 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
     else apply(from, message);
   });
   client.on('connect', broadcast);
+  engine.tick(game); // a reload stops the clock for as long as it took
   const timer = setInterval(broadcast, PING_MS);
+  const clock = setInterval(() => { if (engine.tick(game)) broadcast(); }, 1000);
   broadcast();
   const sleep = keepAwake();
   const unwatch = watchOffline(client, (offline) => onStatus(offline ? 'offline' : ''));
@@ -183,6 +186,7 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
     unwatch();
     unlock();
     clearInterval(timer);
+    clearInterval(clock);
   };
   const unlock = holdRoom(game.code, () => {
     stop();
@@ -194,12 +198,13 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
   return {
     id,
     code: game.code,
-    start(handSize, reuse, tamil) {
-      const error = engine.start(game, handSize, Math.random, reuse, tamil);
+    start({ handSize, reuse, tamil, turnSeconds, gameMinutes }) {
+      const error = engine.start(game, handSize, Math.random, reuse, tamil, { turnSeconds, gameMinutes });
       if (error) onError(error); else broadcast();
     },
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
+    hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
     skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
     again() { engine.backToLobby(game); broadcast(); },
     remove(name) {
@@ -233,7 +238,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     if (closed) return;
     heard = Date.now();
     if (message.type === 'view') {
-      if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing')) pending = null;
+      if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing' || (pending.type === 'hint' && !message.view.canHint))) pending = null;
       save({ host: false, id, code, name }); if (!offline) onStatus(''); onView(message.view);
     }
     else if (message.type === 'error') { pending = null; onError(message.error); }
@@ -257,6 +262,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     code,
     play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
+    hint: (turnNo) => { pending = { type: 'hint', turnNo }; tell(pending); },
     close() {
       closed = true;
       unwatch();

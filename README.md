@@ -9,8 +9,9 @@ Play: https://subhash928.github.io/tfi-banisa/
 - Everyone gets a hand of TFI cast cards. One card sits in the middle.
 - On your turn, pick a card and name a movie that has both that person and the middle one.
 - Right: your card becomes the new middle card. Wrong: you draw a card.
-- No idea? Pass and draw. If a whole round misses, a new middle card turns up.
+- No idea? Use your one hint per game, or pass and draw. If a whole round misses, a new middle card turns up.
 - Each movie works once per game. The first empty hand wins.
+- The host can set a time limit per turn (run out and you draw a card) and per game (the fewest cards wins).
 
 ## How it works
 
@@ -25,5 +26,6 @@ Movies and casts are in `src/movies.js`, taken from the Cast sections of English
     npm install
     npm run dev
     npm test              # game rules and data
-    node test/e2e.js      # full three-player game in Chrome
+    node test/e2e.js      # full three-player game in Chrome (BROWSER=webkit for Safari's engine)
+    python3 scripts/build_titles.py   # after src/movies.js changes
     scripts/deploy.sh     # publish to GitHub Pages
