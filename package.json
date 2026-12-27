@@ -1,0 +1,22 @@
+{
+  "name": "tfi-banisa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/baloo-tammudu-2": "^6.0.1",
+    "@fontsource/ramabhadra": "^6.0.0",
+    "mqtt": "^5.18.1"
+  },
+  "devDependencies": {
+    "aedes": "^2.2.1",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6",
+    "ws": "^8.23.4"
+  }
+}
