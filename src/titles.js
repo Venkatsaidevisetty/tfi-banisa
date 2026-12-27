@@ -225,6 +225,7 @@ Daruvu|దరువు
 Dear_Comrade|డియర్ కామ్రేడ్
 Deepavali_(2008_film)|దీపావళి
 Deevinchandi|దీవించండి
+Deiva_Thirumagal|నాన్న
 Denikaina_Ready|దేనికైనా రేడీ
 Desamuduru|దేశముదురు
 Devadas_(2018_film)|దేవదాస్
@@ -460,6 +461,7 @@ Love_Today_(2004_film)|లవ్టుడే
 Lovely_(2012_film)|లవ్లీ
 Luckunnodu|లక్కున్నోడు
 Lucky_(2012_Telugu_film)|లక్కీ
+Lucky_Baskhar|లక్కీ భాస్కర్
 MLA_(2018_Telugu_film)|ఎమ్ఎల్ఏ
 Maa_Alludu_Very_Good|మా అల్లుడు వెరీగుడ్
 Maa_Ayana_Chanti_Pilladu|మా ఆయన చంటి పిల్లాడు
@@ -551,6 +553,7 @@ Nagaram_(2008_film)|నగరం
 Nagavalli_(film)|నాగవల్లి
 Nakshatram_(film)|నక్షత్రం
 Namo_Venkatesa|నమో వెంకటేశ
+Nanban_(2012_film)|స్నేహితుడు
 Nandanavanam_120km|నందనవనం 120km
 Nandeeswarudu|నందీశ్వరుడు
 Nani's_Gang_Leader|నాని ‘గ్యాంగ్ లీడర్’
@@ -719,6 +722,7 @@ Rarandoi_Veduka_Chudham|రారండోయ్ వేడుక చూద్ద
 Ready_(2008_film)|రెడీ
 Rebel_(2012_film)|రెబెల్
 Rechipo|రెచ్చిపో
+Remo_(film)|రెమో
 Rey_(film)|రేయ్
 Ride_(2009_film)|రైడ్
 Rojulu_Marayi_(2016_film)|రోజులు మారాయి
@@ -796,6 +800,7 @@ Single_(film)|సింగిల్
 Sita_Ramam|సీతా రామం
 Siva_Manasulo_Sruthi|శివ మనసులో శృతి
 Siva_Rama_Raju|శివ రామ రాజు
+Sivaji:_The_Boss|శివాజీ
 Sivamani_(film)|శివమణి
 Size_Zero|సైజ్ జీర
 Skanda_(film)|స్కంద
@@ -1078,7 +1083,6 @@ Danger
 Darja
 Darsakudu
 Dear Uma
-Deiva Thirumagal
 Devasthanam
 Devika & Danny
 Devullu
@@ -1218,7 +1222,6 @@ Legally Veer
 Love Cycle
 Love You Bangaram
 Love in Hyderabad
-Lucky Baskhar
 Maa Annayya
 Maa Pelliki Randi
 Maaya
@@ -1261,7 +1264,6 @@ Naan Sigappu Manithan
 Nacchavule
 Nagaram Nidrapotunna Vela
 Namitha I Love You
-Nanban
 Nanna Nenu Naa Boyfriends
 Nannu Dochukunduvate
 Naruda Donoruda
@@ -1344,7 +1346,6 @@ Ravanna
 Ravikula Raghurama
 Rayalaseema Ramanna Chowdary
 Razakar
-Remo
 Rendella Tharuvatha
 Revu
 Right Right
@@ -1373,7 +1374,6 @@ Show
 Shukra
 Simbaa
 Singham 123
-Sivaji: The Boss
 Six
 Son Of
 Sri Srimati Satyabhama
