@@ -24,6 +24,8 @@ AGENT = {'User-Agent': 'MovieCastBuilder/1.0'}
 
 # People whose Wikipedia page title differs from the name on the card.
 PAGES = {
+    'siddharth': 'Siddharth (actor)', 'vishal': 'Vishal (actor)', 'vijay': 'Vijay (actor)',
+    'vikram': 'Vikram (actor)', 'aish': 'Aishwarya Rai Bachchan',
     'balayya': 'Nandamuri Balakrishna', 'nag': 'Nagarjuna (actor)', 'venky': 'Venkatesh (actor)',
     'ntr': 'N. T. Rama Rao Jr.', 'nani': 'Nani (actor)', 'sam': 'Samantha Ruth Prabhu',
     'tam': 'Tamannaah Bhatia', 'trisha': 'Trisha (actress)', 'gopi': 'Gopichand (actor)',
@@ -36,7 +38,8 @@ PAGES = {
 NOT_NAMES = {'Srija', 'Kitna (film)', 'A.P.J. Abdul Kalam (film)', 'Bull Bulbul Bandook', 'Rowdy Pictures'}
 # Names that other actors share, so an unlinked mention needs a second source.
 COMMON = set('ali sunil ajay srikanth naresh ravi nani ram rajendra pragathi venumadhav raghubabu srihari '
-             'trisha gopi venky nag rana sreddy nassar balayya subbaraju jayasudha nagababu charan'.split())
+             'trisha gopi venky nag rana sreddy nassar balayya subbaraju jayasudha nagababu charan '
+             'siddharth arjun vishal vijay vikram suriya karthi dhanush kamal ajith'.split())
 # Checked by hand: (Wikipedia page, cast id).
 ALWAYS = {
     ('Hanu-Man', 'ravi'), ('Kalki 2898 AD', 'keerthy'),  # credited voice of a character
@@ -46,6 +49,9 @@ ALWAYS = {
 NEVER = {
     ('Mahanati', 'charan'),  # a child actor with the same name
     ('Baadshah (2013 film)', 'mahesh'),  # narrator
+    ('Ponniyin Selvan: I', 'kamal'), ('Ayalaan', 'siddharth'),  # voices only
+    ('Youth (2005 film)', 'vikram'), ('Grahanam', 'suriya'),  # other actors with the same name
+    ('Kabzaa (2023 film)', 'chiru'), ('Ko (film)', 'karthi'),  # other actors with a similar name
     ('Indian 2', 'kajal'),  # seen only in a preview of the next film
 }
 
@@ -119,16 +125,15 @@ plain_title = lambda t: re.sub(r'\s*\([^()]*(?:film|series|soundtrack)[^()]*\)$'
 # ---- People ----
 ALL_CARDS = re.findall(r"\['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read())
 ORDER = {i: n for n, (i, _) in enumerate(ALL_CARDS)}
-# Tamil stars count only where they play the lead, in a film made in Telugu or released dubbed in it.
-# Those films are chosen by hand in tamil-leads.json, by Wikipedia page. Dubbed films carry their
-# Telugu title in curated-titles.json, with the original title as another spelling.
+# Tamil films with a Tamil star in the lead that were made in Telugu or released dubbed in it, chosen by
+# hand in tamil-leads.json, by Wikipedia page. Dubbed films carry their Telugu title in
+# curated-titles.json, with the original title as another spelling.
 LEADS = json.load(open(os.path.join(ROOT, 'scripts/tamil-leads.json')))
 LEAD_PAGES = {page for pages in LEADS.values() for page in pages}
-CARDS = [c for c in ALL_CARDS if c[0] not in LEADS]
 
 
 def get_people():
-    pages = {i: PAGES.get(i, name) for i, name in CARDS}
+    pages = {i: PAGES.get(i, name) for i, name in ALL_CARDS}
     found = dict(wiki(list(pages.values()), prop='redirects|pageprops', rdlimit='max', ppprop='disambiguation|wikibase_item'))
     people = {}
     for i, t in pages.items():
@@ -144,7 +149,7 @@ def get_people():
 
 PEOPLE = cached('people.json', get_people)
 LINK, NAME = {}, {}
-for i, card_name in CARDS:
+for i, card_name in ALL_CARDS:
     for t in PEOPLE[i]['names'] + [card_name]:
         if t in NOT_NAMES:
             continue
@@ -202,6 +207,8 @@ def get_films():
 
 
 CURATED = json.load(open(os.path.join(ROOT, 'scripts/curated-titles.json')))
+# Names the same film goes by elsewhere, such as Salute for Satyam (2008), chosen by hand, by Wikipedia page.
+OTHER_NAMES = json.load(open(os.path.join(ROOT, 'scripts/other-names.json')))
 FILMS = cached('films.json', get_films)
 TEXT = cached('pages.json', lambda: wiki_text(list(FILMS)))
 CHOSEN = LEAD_PAGES | set(CURATED)  # these may mention Telugu only further down
@@ -263,7 +270,7 @@ for tt, nm in IMDB['cast']:
 # ---- Reading a Cast section ----
 DUBBED = re.compile(r'\(?[^()]*(?:voice[ds]?\s*(?:-?over)?\s*(?:dubbed)?\s*by|dubbed by|\[\[dubbing\|voiced\]\] by)'
                     r'[^()]*(?:\([^()]*\)[^()]*)*\)?', re.I)
-ABSENT = re.compile(r'archiv|narrat|voice\s*-?\s*over|\(voice\)|photo(?:graph(?:ic)?)?\s+appearance|in a photo|'
+ABSENT = re.compile(r'archiv|narrat|voice\s*-?\s*over|\(voice(?: only)?\)|photo(?:graph(?:ic)?)?\s+appearance|in a photo|'
                     r'portrait|deleted|uncredited|footage', re.I)
 
 
@@ -335,7 +342,9 @@ def get_redirects():
 
 REDIRECTS = cached('redirects.json', get_redirects)
 for r in rows:
-    r['aliases'] += [n for n in map(plain_title, [] if r.get('extra') else REDIRECTS.get(r['page'], [])) if is_spelling(n, r['title'])]
+    # Names chosen by hand, and the name of the page, may be shared: the cards on the table settle which film is meant.
+    r['chosen'] = [] if r.get('extra') else r['aliases'] + OTHER_NAMES.get(r['page'], []) + [plain_title(r['page'])]
+    r['aliases'] = (r['chosen'] or r['aliases']) + [n for n in map(plain_title, [] if r.get('extra') else REDIRECTS.get(r['page'], [])) if is_spelling(n, r['title'])]
 same = collections.defaultdict(list)
 for r in rows:
     same[key(r['title'])].append(r)
@@ -343,7 +352,7 @@ uses = collections.Counter(k for r in rows for k in {key(a) for a in r['aliases'
 for r in rows:
     seen, keep = {key(r['title'])}, []
     for a in r['aliases']:
-        if key(a) not in seen and key(a) not in same and uses[key(a)] == 1:
+        if key(a) not in seen and (a in r.get('chosen', []) or key(a) not in same and uses[key(a)] == 1):
             seen.add(key(a))
             keep.append(a)
     r['aliases'] = keep

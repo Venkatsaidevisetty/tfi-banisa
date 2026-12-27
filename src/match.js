@@ -23,7 +23,9 @@ const add = (map, key, movie) => {
 const beforeColon = (title) => (title.includes(':') ? title.split(':')[0] : '');
 
 const byName = new Map();
-MOVIES.forEach((movie) => [movie.title, ...movie.aliases, TELUGU[movie.wiki] || ''].forEach((name) => add(byName, squash(name), movie)));
+// Titles first, so that another film's second name never hides a title.
+MOVIES.forEach((movie) => [movie.title, TELUGU[movie.wiki] || ''].forEach((name) => add(byName, squash(name), movie)));
+MOVIES.forEach((movie) => movie.aliases.forEach((name) => add(byName, squash(name), movie)));
 Object.entries(SHORT).forEach(([name, title]) => {
   const movie = byName.get(squash(title))?.[0];
   if (movie && !byName.has(squash(name))) byName.set(squash(name), [movie]);
