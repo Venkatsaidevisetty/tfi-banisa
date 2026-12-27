@@ -5,7 +5,8 @@
 
 Films: Telugu films released from 2001 on, taken from Wikidata and from Wikipedia's yearly
 "List of Telugu films of YYYY" pages. A film is kept when its Wikipedia page has a Cast section
-naming at least two people from src/cast.js.
+naming at least two people from src/cast.js. scripts/extra-films.json adds films without one, and
+scripts/curated-titles.json sets titles and spellings by hand.
 Cast: only the Cast section counts. A name is accepted when it links to the person's page. An
 unlinked name is accepted when it is distinctive, or when the page links the person elsewhere, or
 when IMDb or Wikidata lists the person for that film. Narrators, photos, archive footage and deleted
@@ -292,7 +293,15 @@ for page, f in FILM.items():
         continue
     rows.append({'page': page, 'title': known['title'] if known else plain_title(page), 'year': year, 'cast': cast,
                  'aliases': list(known['aliases']) if known else [], 'votes': IMDB['votes'].get(IMDB_ID.get(page), 0)})
-rows.sort(key=lambda r: (-r['votes'], r['page']))
+# Films without a usable Cast section on Wikipedia. Each person in extra-films.json is named by two
+# sources: IMDb, and the cast column of the Wikipedia yearly list given as the film's page.
+for e in json.load(open(os.path.join(ROOT, 'scripts/extra-films.json'))):
+    if any(IMDB_ID.get(r['page']) == e['imdb'] for r in rows):
+        print('Now has its own page, remove from extra-films.json:', e['title'])
+        continue
+    rows.append({'page': e['source'], 'title': e['title'], 'year': e['year'], 'cast': set(e['cast']),
+                 'aliases': list(e['aliases']), 'votes': 0, 'extra': True})
+rows.sort(key=lambda r: (-r['votes'], r['page'], r['title']))
 
 # ---- Other spellings, from Wikipedia redirects ----
 WORDS = {'one': '1', 'two': '2', 'ii': '2', 'three': '3', 'iii': '3'}
@@ -308,12 +317,12 @@ def is_spelling(name, title):
 
 
 def get_redirects():
-    return {t: [r['title'] for r in p.get('redirects', [])] for t, p in wiki([r['page'] for r in rows], prop='redirects', rdlimit='max')}
+    return {t: [r['title'] for r in p.get('redirects', [])] for t, p in wiki([r['page'] for r in rows if not r.get('extra')], prop='redirects', rdlimit='max')}
 
 
 REDIRECTS = cached('redirects.json', get_redirects)
 for r in rows:
-    r['aliases'] += [n for n in map(plain_title, REDIRECTS.get(r['page'], [])) if is_spelling(n, r['title'])]
+    r['aliases'] += [n for n in map(plain_title, [] if r.get('extra') else REDIRECTS.get(r['page'], [])) if is_spelling(n, r['title'])]
 same = collections.defaultdict(list)
 for r in rows:
     same[key(r['title'])].append(r)
@@ -336,7 +345,8 @@ rows = [r for r in rows if names[r['title']] == 1 or print('Dropped, same title 
 # ---- Write ----
 HEAD = '''// Built by scripts/build_movies.py. Each row: title | year | English Wikipedia page | cast ids | other spellings
 // Films released from 2001 on, most popular first (by IMDb votes). Cast ids come from the Cast section of
-// the named Wikipedia page and were compared with IMDb and Wikidata. People who only narrate, or appear
+// the named Wikipedia page and were compared with IMDb and Wikidata. Rows naming a yearly list instead come
+// from scripts/extra-films.json (that list and IMDb agree on the cast). People who only narrate, or appear
 // only in photos, archive footage or deleted scenes, are left out.
 const text = `
 '''
