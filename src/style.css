@@ -58,6 +58,17 @@ button.card{cursor:pointer;touch-action:manipulation;transition:transform .16s,b
 .card.selected{transform:translateY(-8px);box-shadow:0 0 0 4px var(--turmeric),0 12px 18px #2a020c80}
 @media(hover:hover){button.card:not(.selected):hover{transform:translateY(-4px)}}
 
+/* With a photo, the group colour moves to the name panel. */
+.card-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.card-photo.remote{object-position:50% 10%}
+.card.hero{--group:#a3122f}.card.heroine{--group:#96185f}.card.support{--group:#0b5a5e}
+.card.has-photo{background:var(--group);color:var(--stock)}
+.card.has-photo:not(.selected){box-shadow:0 0 0 2px var(--stock),0 5px 12px #2a020c66}
+.card.has-photo .card-te{visibility:hidden}
+.card.has-photo .card-title{color:#ffe08a}
+.credits ul{display:grid;gap:8px;padding:8px 0;font-size:15px}
+.credits a{color:inherit}
+
 /* Home */
 .home{padding:0}
 .home-art{width:100%;height:min(38vh,460px);background:#ffb52e;overflow:hidden}
@@ -148,3 +159,15 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .check{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
 .check input{flex:none;width:24px;min-height:24px;height:24px;padding:0;accent-color:var(--turmeric)}
 .version{margin:0;font-size:13px;opacity:.75}
+/* Cast list */
+.cast-list{text-align:left;align-items:stretch}
+.cast-list a{color:inherit;align-self:flex-start;padding:8px 0}
+.cast-list ul{display:grid;gap:16px}
+.cast-group{margin-top:12px}
+.cast-entry{display:flex;gap:14px;align-items:flex-start}
+.cast-entry>.card{flex:none;width:96px}
+.cast-info{flex:1;min-width:0}
+.cast-info p{font-size:15px;opacity:.85}
+.cast-info summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
+.cast-info ol{padding-left:22px;font-size:15px}
+.cast-link{color:inherit;justify-self:start;padding:8px 0;font-weight:700}

@@ -7,6 +7,7 @@ import { Aedes } from 'aedes';
 import { WebSocketServer, createWebSocketStream } from 'ws';
 import { chromium } from 'playwright-core';
 import { MOVIES } from '../src/movies.js';
+import { CAST_IDS } from '../src/cast.js';
 
 execSync('npx vite build --outDir dist-e2e', { stdio: 'ignore', env: { ...process.env, VITE_BROKERS: 'ws://127.0.0.1:8883' } });
 
@@ -22,7 +23,7 @@ broker.authorizePublish = (client, packet, done) => {
 };
 const ws = new WebSocketServer({ port: 8883 });
 ws.on('connection', (socket) => broker.handle(createWebSocketStream(socket)));
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 const web = createServer(async (req, res) => {
   const path = req.url.split('?')[0].replace(/^\//, '') || 'index.html';
   try {
@@ -49,6 +50,11 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.
 try {
   const host = await open('http://127.0.0.1:8884/');
   await shot(host, 'home');
+  await host.click('.cast-link');
+  assert.equal(await host.locator('.cast-entry').count(), CAST_IDS.length);
+  await host.click('.cast-entry[data-cast="mahesh"] summary');
+  await shot(host, 'cast');
+  await host.click('text=← Back');
   await host.fill('#name', 'Host');
   await host.click('text=Create a room');
   const code = await host.textContent('.room-code');
@@ -68,7 +74,7 @@ try {
   await host.check('#tamil');
   await host.click('#start');
   for (const page of pages) await page.waitForSelector('.table');
-  assert.equal(await host.locator('img').count(), 0, 'a name was treated as HTML');
+  assert.equal(await host.locator('img:not(.card-photo)').count(), 0, 'a name was treated as HTML');
 
   // The host switches apps and comes back: the game reconnects.
   const setVisibility = (state) => host.evaluate((value) => {

@@ -1,3 +1,5 @@
+import { CREDITS } from './photo-credits.js';
+
 // Card visuals. createCard(person, { onclick, selected }) returns an element.
 // person is an entry from cast.js: { name, te, title, group }.
 // Text is always set as text, never as markup. The same name always gets the same art.
@@ -33,6 +35,26 @@ const MOTIFS = [
   () => [-38, 0, 38].map(a => `<path d="M-7 70L7 70L30 -110L-30 -110Z" opacity=".75" transform="rotate(${a} 0 70)"/>`).join(''),
 ];
 
+
+// Photos by cast id. Anyone without a photo gets the painted lettering instead.
+const PHOTOS = Object.fromEntries(Object.entries(
+  import.meta.glob('./photos/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }),
+).map(([path, url]) => [path.match(/([^/]+)\.webp$/)[1], url]));
+// Without a local copy, the picture comes straight from Wikimedia Commons.
+const photoUrl = (id) => PHOTOS[id] || CREDITS[id]?.src;
+export const hasPhoto = (id) => Boolean(photoUrl(id));
+const ready = new Set(); // photos already loaded once, so redrawn cards do not flicker
+
+let preloading = false;
+export function preloadPhotos() {
+  if (preloading) return;
+  preloading = true;
+  for (const [id, url] of Object.entries(PHOTOS)) {
+    const img = new Image();
+    img.onload = () => ready.add(id);
+    img.src = url;
+  }
+}
 
 function hash(s) {
   let h = 2166136261;
@@ -110,6 +132,18 @@ export function createCard(person, { onclick = null, selected = false } = {}) {
   const label = span('card-name', '');
   fit(label, name, FONTS.en, { lines: 2, width: 88, height: 30, leading: 1, max: 14 });
   el.append(art, label);
+  if (hasPhoto(id)) {
+    const img = document.createElement('img');
+    img.className = PHOTOS[id] ? 'card-photo' : 'card-photo remote';
+    img.alt = '';
+    img.decoding = 'sync';
+    img.addEventListener('load', () => { ready.add(id); el.classList.add('has-photo'); });
+    img.addEventListener('error', () => { img.remove(); el.classList.remove('has-photo'); });
+    img.src = photoUrl(id);
+    if (ready.has(id)) el.classList.add('has-photo');
+    art.append(img);
+  }
+  el.classList.add(INKS[group] ? group : 'support');
   if (title) el.append(span('card-title', title));
   return el;
 }
