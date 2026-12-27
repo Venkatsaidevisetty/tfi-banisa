@@ -1,3 +1,5 @@
+import { CREDITS } from './photo-credits.js';
+
 // Card visuals. createCard(person, { onclick, selected }) returns an element.
 // person is an entry from cast.js: { name, te, title, group }.
 // Text is always set as text, never as markup. The same name always gets the same art.
@@ -38,7 +40,9 @@ const MOTIFS = [
 const PHOTOS = Object.fromEntries(Object.entries(
   import.meta.glob('./photos/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }),
 ).map(([path, url]) => [path.match(/([^/]+)\.webp$/)[1], url]));
-export const hasPhoto = (id) => id in PHOTOS;
+// Without a local copy, the picture comes straight from Wikimedia Commons.
+const photoUrl = (id) => PHOTOS[id] || CREDITS[id]?.src;
+export const hasPhoto = (id) => Boolean(photoUrl(id));
 const ready = new Set(); // photos already loaded once, so redrawn cards do not flicker
 
 let preloading = false;
@@ -128,14 +132,14 @@ export function createCard(person, { onclick = null, selected = false } = {}) {
   const label = span('card-name', '');
   fit(label, name, FONTS.en, { lines: 2, width: 88, height: 30, leading: 1, max: 14 });
   el.append(art, label);
-  if (PHOTOS[id]) {
+  if (hasPhoto(id)) {
     const img = document.createElement('img');
-    img.className = 'card-photo';
+    img.className = PHOTOS[id] ? 'card-photo' : 'card-photo remote';
     img.alt = '';
     img.decoding = 'sync';
     img.addEventListener('load', () => { ready.add(id); el.classList.add('has-photo'); });
     img.addEventListener('error', () => { img.remove(); el.classList.remove('has-photo'); });
-    img.src = PHOTOS[id];
+    img.src = photoUrl(id);
     if (ready.has(id)) el.classList.add('has-photo');
     art.append(img);
   }

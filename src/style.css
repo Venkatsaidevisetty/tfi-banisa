@@ -60,6 +60,7 @@ button.card{cursor:pointer;touch-action:manipulation;transition:transform .16s,b
 
 /* With a photo, the group colour moves to the name panel. */
 .card-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.card-photo.remote{object-position:50% 10%}
 .card.hero{--group:#a3122f}.card.heroine{--group:#96185f}.card.support{--group:#0b5a5e}
 .card.has-photo{background:var(--group);color:var(--stock)}
 .card.has-photo:not(.selected){box-shadow:0 0 0 2px var(--stock),0 5px 12px #2a020c66}
