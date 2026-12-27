@@ -12,7 +12,7 @@ import { CAST, CAST_IDS } from './cast.js';
 import { castList } from './cast-list.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, titleWithYear } from './match.js';
-import { HAND_SIZES, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
+import { HAND_SIZES, PLACES, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
 import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
@@ -28,7 +28,7 @@ let form = null;
 let handSize = 5;
 // Keep custom drafts through lobby redraws, including when a friend joins.
 const turnTimer = { preset: 60, custom: '' };
-const gameTimer = { preset: 20, custom: '' };
+const gameTimer = { preset: 30, custom: '' };
 let deadlines = null; // when the turn and the game end, by this device's clock
 let reuse = false;
 let tamil = false;
@@ -204,9 +204,11 @@ function home() {
         h('li', {}, 'Everyone gets a hand of TFI cast cards. One card sits in the middle.'),
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
-        h('li', {}, 'No idea? Use your one hint, or pass and draw. If a whole round misses, a new middle card turns up.'),
-        h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
-        h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, the fewest cards wins.'),
+        h('li', {}, 'No idea? Take a hint, or pass and draw. If a whole round misses, a new middle card turns up.'),
+        h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes.'),
+        h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
+        h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
+        h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, places go to the fewest cards.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
     h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
     photoCredits(),
@@ -400,9 +402,11 @@ function table() {
     picking && moveForm(),
     h('div', { class: 'turn-row' },
       h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your turn' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
-      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, 'Pass and draw'),
+      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, view.drew ? 'Pass' : 'Pass and draw'),
       mine && view.canHint && h('button', { type: 'button', id: 'hint', disabled: busy, onclick: () => act(() => session.hint(view.turnNo)) }, 'Hint'),
       view.turnSeconds > 0 && turnClock),
+    view.notice && h('p', { class: 'hint-text notice', role: 'status' }, view.notice),
+    view.players[view.me]?.place && h('p', { class: 'hint-text' }, `You finished ${ordinal(view.players[view.me].place)}. The others are playing for the remaining places.`),
     mine && view.hint && h('p', { class: 'hint-text' }, view.hint.text),
     amHost && !mine && (!view.turnSeconds || !current.online) && h('div', { class: 'host-row' },
       h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
@@ -410,7 +414,7 @@ function table() {
     hand());
   return place(tableScreen,
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}` },
-      h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, String(p.cards))))),
+      h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, p.place ? ordinal(p.place) : String(p.cards))))),
     h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
     last && lastLine,
     alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
@@ -427,7 +431,9 @@ function over() {
   return h('section', { class: 'screen over' },
     h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
     view.middle && createCard(CAST[view.middle]),
-    h('ul', { class: 'players' }, view.players.map((p) => h('li', {}, h('span', {}, p.name), h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p))))),
+    h('ul', { class: 'players' }, [...view.players].sort((a, b) => (a.place || 99) - (b.place || 99)).map((p) => h('li', {},
+      h('span', {}, p.place <= PLACES ? `${['🥇', '🥈', '🥉'][p.place - 1]} ${ordinal(p.place)} · ${p.name}` : p.name),
+      h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p))))),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
     view.me === 0
       ? h('button', { class: 'primary', id: 'again', onclick: () => session.again() }, 'Play again')

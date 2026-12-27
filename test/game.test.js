@@ -34,6 +34,7 @@ function room() {
   const game = engine.createGame('AAAAA');
   engine.addPlayer(game, 'a', 'Anu');
   engine.addPlayer(game, 'b', 'Anu');
+  game.autoDraw = false; // these tests rig the hands; the automatic draw has its own tests
   return game;
 }
 
@@ -103,7 +104,7 @@ test('views hide other hands and player ids', () => {
   engine.start(game);
   const view = engine.viewFor(game, 'b');
   assert.deepEqual(view.hand, game.players[1].hand);
-  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'wins']);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'place', 'wins']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
 
@@ -173,6 +174,7 @@ test('everyone is dealt a full hand, however many play', () => {
     for (const size of engine.HAND_SIZES) {
       const game = engine.createGame('AAAAA');
       for (let i = 0; i < players; i++) engine.addPlayer(game, `p${i}`, `P${i}`);
+      game.autoDraw = false; // count the deal itself
       engine.start(game, size);
       const hands = game.players.map((p) => p.hand.length);
       assert.ok(hands.every((n) => n === game.handSize), `${players} players, ${size} cards: ${hands}`);
@@ -285,7 +287,7 @@ test('when the game time is up, the fewest cards wins, and a tie is shared', () 
   assert.deepEqual(engine.viewFor(game, 'a').players.map((p) => p.wins), [1, 2]);
 });
 
-test('a hint names a card that works, once, and only to that player', () => {
+test('a hint names a card that works, once a turn, and only to that player', () => {
   const game = room();
   rig(game, 'mahesh', ['pk', 'sam']);
   assert.equal(engine.hint(game, 'a', game.turnNo), null);
@@ -293,7 +295,11 @@ test('a hint names a card that works, once, and only to that player', () => {
   assert.ok(MOVIES.some((m) => m.cast.includes('mahesh') && m.cast.includes(hint.card)));
   assert.equal(canHint, false);
   assert.equal(engine.viewFor(game, 'b').hint, null);
-  assert.match(engine.hint(game, 'a', game.turnNo), /used your hint/);
+  assert.match(engine.hint(game, 'a', game.turnNo), /already have a hint/);
+  engine.pass(game, 'a', game.turnNo);
+  engine.pass(game, 'b', game.turnNo);
+  assert.equal(engine.viewFor(game, 'a').canHint, true);
+  assert.equal(engine.hint(game, 'a', game.turnNo), null);
 });
 
 test('skipping someone costs them a card, like passing', () => {
@@ -302,4 +308,128 @@ test('skipping someone costs them a card, like passing', () => {
   const player = game.players[game.turn];
   engine.skip(game, game.turnNo);
   assert.equal(player.hand.length, 6);
+});
+
+function table(players) {
+  const game = engine.createGame('AAAAA');
+  for (let i = 0; i < players; i++) engine.addPlayer(game, `p${i}`, `P${i}`);
+  game.autoDraw = false;
+  engine.start(game);
+  game.turn = 0;
+  return game;
+}
+
+// Gives the player at the table one card that matches Mahesh in Dookudu, and plays it.
+function shed(game, i) {
+  assert.equal(game.turn, i);
+  game.pile.push('mahesh');
+  game.players[i].hand = ['sam'];
+  game.usedMovies = [];
+  assert.equal(engine.play(game, `p${i}`, game.turnNo, 'sam', 'Dookudu'), null);
+}
+
+test('with four or more, the game goes on until three places are filled', () => {
+  const game = table(5);
+  shed(game, 0);
+  assert.equal(game.phase, 'playing');
+  assert.equal(game.players[0].place, 1);
+  shed(game, 1);
+  shed(game, 2);
+  assert.equal(game.phase, 'over');
+  assert.deepEqual(game.players.slice(0, 3).map((p) => p.place), [1, 2, 3]);
+  assert.ok(game.players.slice(3).every((p) => p.place >= 4));
+  assert.equal(game.winner, 'P0');
+  assert.deepEqual(game.players.map((p) => p.wins || 0), [1, 0, 0, 0, 0]);
+  engine.backToLobby(game);
+  assert.ok(game.players.every((p) => !p.place));
+});
+
+test('with three, finished players are skipped and the last one left is third', () => {
+  const game = table(3);
+  shed(game, 0);
+  engine.pass(game, 'p1', game.turnNo);
+  engine.pass(game, 'p2', game.turnNo);
+  assert.equal(game.turn, 1);
+  shed(game, 1);
+  assert.equal(game.phase, 'over');
+  assert.deepEqual(game.players.map((p) => p.place), [1, 2, 3]);
+});
+
+test('if the others leave after someone has finished, the game ends', () => {
+  const game = table(3);
+  shed(game, 0);
+  engine.removePlayer(game, 'p2');
+  assert.equal(game.phase, 'over');
+  assert.deepEqual(game.players.map((p) => p.place), [1, 2, 3]);
+});
+
+test('a player with no possible match draws automatically', () => {
+  const films = (a, b) => MOVIES.some((m) => m.cast.includes(a) && m.cast.includes(b));
+  const stranger = CAST_IDS.find((id) => id !== 'mahesh' && !TAMIL_IDS.includes(id) && !films(id, 'mahesh'));
+  const setUp = (next) => {
+    const game = table(2);
+    game.pile = ['mahesh'];
+    game.players[0].hand = [stranger];
+    game.deck = [next, ...game.deck.filter((c) => ![next, stranger, 'mahesh'].includes(c))];
+    game.autoDraw = true;
+    engine.settle(game);
+    return game;
+  };
+
+  const lucky = setUp('sam');
+  assert.equal(lucky.turn, 0);
+  assert.deepEqual(lucky.players[0].hand, [stranger, 'sam']);
+  assert.equal(engine.viewFor(lucky, 'p0').drew, true);
+  assert.match(engine.viewFor(lucky, 'p0').notice, /You can play it/);
+  assert.equal(engine.viewFor(lucky, 'p1').notice, null);
+  engine.pass(lucky, 'p0', lucky.turnNo);
+  assert.equal(lucky.players[0].hand.length, 2, 'passing after an automatic draw draws nothing more');
+
+  const second = CAST_IDS.find((id) => id !== 'mahesh' && id !== stranger && !TAMIL_IDS.includes(id) && !films(id, 'mahesh'));
+  const unlucky = setUp(second);
+  assert.equal(unlucky.players[0].hand.length, 2);
+  assert.match(engine.viewFor(unlucky, 'p0').notice, /turn passed/);
+});
+
+test('a film already used does not count as a match, unless repeats are allowed', () => {
+  const game = table(2);
+  game.pile = ['mahesh'];
+  game.players[0].hand = ['sam'];
+  assert.equal(engine.canMatch(game, game.players[0]), true);
+  game.usedMovies = MOVIES.filter((m) => m.cast.includes('mahesh') && m.cast.includes('sam')).map((m) => m.title);
+  assert.equal(engine.canMatch(game, game.players[0]), false);
+  game.reuse = true;
+  assert.equal(engine.canMatch(game, game.players[0]), true);
+});
+
+test('whole games with automatic draws always end and keep every card', () => {
+  for (let round = 0; round < 60; round++) {
+    const players = 2 + (round % 7);
+    const game = engine.createGame('AAAAA');
+    for (let i = 0; i < players; i++) engine.addPlayer(game, `p${i}`, `P${i}`);
+    engine.start(game, 9, Math.random, round % 2 === 0, round % 3 === 0);
+    let moves = 0;
+    while (game.phase === 'playing') {
+      assert.ok(++moves < 3000, `round ${round} did not end`);
+      const player = game.players[game.turn];
+      assert.ok(!player.place);
+      const middle = game.pile.at(-1);
+      const used = new Set(game.reuse ? [] : game.usedMovies);
+      let done = false;
+      for (const card of player.hand) {
+        const film = MOVIES.find((m) => !used.has(m.title) && m.cast.includes(card) && m.cast.includes(middle));
+        if (!film) continue;
+        assert.equal(engine.play(game, player.id, game.turnNo, card, film.title), null);
+        done = true;
+        break;
+      }
+      if (!done) engine.pass(game, player.id, game.turnNo);
+      const all = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
+      assert.equal(all.length, engine.deckIds(game.tamil).length);
+      assert.equal(new Set(all).size, all.length);
+    }
+    const places = game.players.map((p) => p.place).sort();
+    assert.equal(places[0], 1);
+    assert.ok(places.every(Boolean));
+  }
 });
