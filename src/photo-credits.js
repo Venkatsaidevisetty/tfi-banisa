@@ -559,5 +559,19 @@ export const CREDITS = {
   "license": "CC BY 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
   "page": "https://commons.wikimedia.org/wiki/File:Dulquer_Salmaan_at_Karwaan_promotions_(cropped).jpg"
+ },
+ "sharwanand": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Sharwanand_in_Oka_Oka_Jeevitham_movie_interview.jpg/500px-Sharwanand_in_Oka_Oka_Jeevitham_movie_interview.jpg",
+  "by": "Desiplaza TV USA on YouTube",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sharwanand_in_Oka_Oka_Jeevitham_movie_interview.jpg"
+ },
+ "rajeev": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Rajiv_Kanakala.jpg/500px-Rajiv_Kanakala.jpg",
+  "by": "Batthini Vinay Kumar Goud",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Rajiv_Kanakala.jpg"
  }
 };
