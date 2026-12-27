@@ -1238,29 +1238,47 @@ Maa Iddari Madhya|2006|List_of_Telugu_films_of_2006|brahmi msn|Maa Idhari Madhya
 Bangaru Konda|2007|List_of_Telugu_films_of_2007|sunil msn|
 Nee Navve Chaalu|2007|List_of_Telugu_films_of_2007|brahmi ali venumadhav|Nee Navve Chalu
 Adhyakshaa|2008|List_of_Telugu_films_of_2008|brahmi venumadhav|
+Appu Chesi Pappu Koodu|2008|List_of_Telugu_films_of_2008|tanikella rajendra|Appuchesi Pappukudu
 Bhadradri|2008|List_of_Telugu_films_of_2008|venumadhav srihari|
 Mangathaayaru Tiffin Centre|2008|List_of_Telugu_films_of_2008|ali msn|Mangatayaru Tiffin Centre;Mangathaayaru Tiffin Center
+Mental Krishna|2009|List_of_Telugu_films_of_2009|brahmi posani|
+Srisailam|2009|List_of_Telugu_films_of_2009|srihari nagababu|
 Aunty Uncle Nandagopal|2010|List_of_Telugu_films_of_2010|brahmi kota tanikella msn|
 Bhairava IPS|2010|List_of_Telugu_films_of_2010|tanikella srihari|
 Brahmalokam To Yamalokam Via Bhulokam|2010|List_of_Telugu_films_of_2010|venumadhav rajendra jpr|Brahmalokam to Yamalokam Via Bhoolokam;Brahmalokam to Yamalokam
 Sye Aata|2010|List_of_Telugu_films_of_2010|raoramesh ajay|
+Gangaputrulu|2011|List_of_Telugu_films_of_2011|raoramesh subbaraju|
+Mr. Rascal|2011|List_of_Telugu_films_of_2011|brahmi prakash tanikella|
 Vankaya Fry|2011|List_of_Telugu_films_of_2011|brahmi msn|Vankai Fry
 Vykuntapali|2011|List_of_Telugu_films_of_2011|ajay subbaraju|Vykuntapalli
 Agnatham|2012|List_of_Telugu_films_of_2012|msn subbaraju|
 People's War|2012|List_of_Telugu_films_of_2012|posani srihari|
 Ishta Sakhi|2013|List_of_Telugu_films_of_2013|brahmi ajay srihari|
+A K Rao P K Rao|2014|List_of_Telugu_films_of_2014|vk raghubabu|
 Poga|2014|List_of_Telugu_films_of_2014|msn venumadhav|
 Anaganaga Oka Chitram|2015|List_of_Telugu_films_of_2015|sayaji jpr|
 Dhee Ante Dhee|2015|List_of_Telugu_films_of_2015|brahmi srikanth|
+Ori Devudoy|2015|List_of_Telugu_films_of_2015|tanikella ali naresh|
 Tippu|2015|List_of_Telugu_films_of_2015|posani nagababu|
 Vinavayya Ramayya|2015|List_of_Telugu_films_of_2015|brahmi prakash|
 Mixture Potlam|2017|List_of_Telugu_films_of_2017|ali posani|
 Chalte Chalte|2018|List_of_Telugu_films_of_2018|raoramesh sayaji|Chalthe Chalthe
+Madhanam|2019|List_of_Telugu_films_of_2019|tanikella ajay|
 Raghupathi Venkaiah Naidu|2019|List_of_Telugu_films_of_2019|tanikella naresh|
 Rangu Paduddi|2019|List_of_Telugu_films_of_2019|ali raghubabu|
 April 28 Em Jarigindi|2021|List_of_Telugu_films_of_2021|tanikella ajay|
+Chalo Premiddam|2021|List_of_Telugu_films_of_2021|ali posani|
+Checkmate|2021|List_of_Telugu_films_of_2021|brahmi rajendra|
+Andaru Bagundali Andulo Nenundali|2022|List_of_Telugu_films_of_2022|ali naresh|Andaru Bagundali Andulo Nenu Undali
 Chor Bazaar|2022|List_of_Telugu_films_of_2022|sunil subbaraju|
+Focus|2022|List_of_Telugu_films_of_2022|sayaji raghubabu|
+Leharaayi|2022|List_of_Telugu_films_of_2022|ali raoramesh|
+Maa Nanna Naxalite|2022|List_of_Telugu_films_of_2022|ajay subbaraju|
+Nallamala|2022|List_of_Telugu_films_of_2022|tanikella nassar|
+Mystery|2023|List_of_Telugu_films_of_2023|tanikella ali|
 Common Man Pellam|2025|List_of_Telugu_films_of_2025|jayasudha ajay|
+Daksha: The Deadly Conspiracy|2025|List_of_Telugu_films_of_2025|mohanbabu samuthirakani|Daksha
+Naa Telugodu|2025|List_of_Telugu_films_of_2025|tanikella raghubabu|
 Mister Middle Class|2026|List_of_Telugu_films_of_2026|ali vk srikanth raghubabu rajendra|
 Maa Annayya Bangaram|2010|Maa_Annayya_Bangaram|brahmi sayaji raghubabu jpr|
 Malli Malli|2009|Malli_Malli|brahmi venumadhav|
