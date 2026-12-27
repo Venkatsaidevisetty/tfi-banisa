@@ -147,6 +147,26 @@ for i, card_name in CARDS:
 
 
 # ---- Films ----
+WIKILINK = re.compile(r'\[\[([^\]|#]+)[^\]|]*(?:\|([^\]]*))?\]\]')
+
+
+def is_telugu(text):
+    """Whether the opening sentence calls this a Telugu film, up to the word "film"."""
+    text = re.sub(r'<ref.*?</ref>', '', re.sub(r'<ref[^>]*/>', '', text), flags=re.S)
+    m = re.search(r"^'''.*?\b(?:is|was) an? (.*)", text, re.M)
+    return bool(m and 'Telugu' in re.split(r'\bfilm\b(?![^\[]*\]\])', WIKILINK.sub(lambda w: w[2] or w[1], m[1]))[0])
+
+
+def lead_year(text, fallback):
+    text = re.sub(r'<ref.*?</ref>', '', re.sub(r'<ref[^>]*/>', '', text), flags=re.S)
+    lead = re.search(r"^'''.*", text, re.M)
+    stated = lead and re.search(r'\b(?:is|was) an? (?:[A-Z][a-z]+ )?((?:19|20)\d\d)\b', lead[0])
+    if stated:
+        return int(stated[1])
+    years = [int(y) for y in re.findall(r'(?:19|20)\d\d', lead[0][:600])] if lead else []
+    return next((y for y in years if abs(y - fallback) < 3), fallback)
+
+
 def get_films():
     rows = sparql('''SELECT ?title (MIN(YEAR(?d)) AS ?y) WHERE {
       ?film wdt:P364 wd:Q8097; wdt:P577 ?d. FILTER(YEAR(?d) >= 2000)
@@ -161,6 +181,13 @@ def get_films():
             films.setdefault(t.strip().replace('_', ' '), int(name[-4:]))
     for t, c in CURATED.items():
         films.setdefault(t, int(c['year']))
+    # Films in the actors' own filmographies, for those the two sources above miss.
+    names = [n for p in PEOPLE.values() for n in p['names'][:1]]
+    names += [re.sub(r' \(.*', '', n) + ' filmography' for n in names]
+    names += ['List of Brahmanandam performances', 'Venkatesh filmography', 'Nagarjuna filmography']
+    for page in wiki_text(names).values():
+        for t in re.findall(r"''+\s*\[\[([^\]|#]+)", page['text'] if page else ''):
+            films.setdefault(t.strip().replace('_', ' '), 0)
     return films
 
 
@@ -174,7 +201,9 @@ for t, y in FILMS.items():
     if p and p['page'] not in FILM and 'Telugu' in p['text'][:6000] \
             and not re.search(r'TV series|film series|franchise', p['page']) \
             and not re.search(r"^'''.{0,400}\b(?:television|web|TV|streaming) series\b", p['text'], re.M):
-        FILM[p['page']] = {'text': p['text'], 'year': y}
+        # A filmography (year 0) also lists films in other languages, including remakes of Telugu films.
+        if y or (is_telugu(p['text']) and lead_year(p['text'], 0)):
+            FILM[p['page']] = {'text': p['text'], 'year': y or lead_year(p['text'], 0)}
 
 
 def get_items():
@@ -221,7 +250,6 @@ for tt, nm in IMDB['cast']:
         OTHER[page].add(BY_NM[nm])
 
 # ---- Reading a Cast section ----
-WIKILINK = re.compile(r'\[\[([^\]|#]+)[^\]|]*(?:\|([^\]]*))?\]\]')
 DUBBED = re.compile(r'\(?[^()]*(?:voice[ds]?\s*(?:-?over)?\s*(?:dubbed)?\s*by|dubbed by|\[\[dubbing\|voiced\]\] by)'
                     r'[^()]*(?:\([^()]*\)[^()]*)*\)?', re.I)
 ABSENT = re.compile(r'archiv|narrat|voice\s*-?\s*over|\(voice\)|photo(?:graph(?:ic)?)?\s+appearance|in a photo|'
@@ -254,16 +282,6 @@ def read_cast(page, text):
             sure = {i for i in sure if (page, i) in ALWAYS}
         cast |= sure
     return {i for i in cast if (page, i) not in NEVER}
-
-
-def lead_year(text, fallback):
-    text = re.sub(r'<ref.*?</ref>', '', re.sub(r'<ref[^>]*/>', '', text), flags=re.S)
-    lead = re.search(r"^'''.*", text, re.M)
-    stated = lead and re.search(r'\b(?:is|was) an? (?:[A-Z][a-z]+ )?((?:19|20)\d\d)\b', lead[0])
-    if stated:
-        return int(stated[1])
-    years = [int(y) for y in re.findall(r'(?:19|20)\d\d', lead[0][:600])] if lead else []
-    return next((y for y in years if abs(y - fallback) < 3), fallback)
 
 
 rows = []
