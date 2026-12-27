@@ -4,8 +4,9 @@ import '@fontsource/hind-guntur/latin-500.css';
 import '@fontsource/hind-guntur/latin-700.css';
 import './style.css';
 import homeArt from './home.svg?raw';
-import { createCard } from './cards.js';
+import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
+import { CREDITS } from './photo-credits.js';
 import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, titleWithYear } from './match.js';
@@ -190,7 +191,17 @@ function home() {
         h('li', {}, 'No idea? Pass and draw. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
+    photoCredits(),
     h('p', { class: 'version' }, `Updated ${updated()}`)));
+}
+
+function photoCredits() {
+  const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  return h('details', { class: 'credits' },
+    h('summary', {}, 'Photo credits'),
+    h('p', {}, 'Photos come from Wikimedia Commons and are cropped and resized. Cropped versions keep the licence of the original. The people shown are not connected with this game.'),
+    h('ul', {}, Object.entries(CREDITS).filter(([id]) => CAST[id] && hasPhoto(id)).map(([id, c]) => h('li', {},
+      link(c.page, CAST[id].name), ` by ${c.by}, `, c.licenseUrl ? link(c.licenseUrl, c.license) : c.license))));
 }
 
 const inviteLink = () => `${location.origin}${location.pathname}?room=${view.code}`;
@@ -206,6 +217,7 @@ async function share() {
 }
 
 function lobby() {
+  preloadPhotos();
   const amHost = view.me === 0;
   const most = maxHand(view.players.length, deckIds(tamil).length);
   if (handSize > most) handSize = most;

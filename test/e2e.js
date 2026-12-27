@@ -22,7 +22,7 @@ broker.authorizePublish = (client, packet, done) => {
 };
 const ws = new WebSocketServer({ port: 8883 });
 ws.on('connection', (socket) => broker.handle(createWebSocketStream(socket)));
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 const web = createServer(async (req, res) => {
   const path = req.url.split('?')[0].replace(/^\//, '') || 'index.html';
   try {
@@ -68,7 +68,7 @@ try {
   await host.check('#tamil');
   await host.click('#start');
   for (const page of pages) await page.waitForSelector('.table');
-  assert.equal(await host.locator('img').count(), 0, 'a name was treated as HTML');
+  assert.equal(await host.locator('img:not(.card-photo)').count(), 0, 'a name was treated as HTML');
 
   // The host switches apps and comes back: the game reconnects.
   const setVisibility = (state) => host.evaluate((value) => {

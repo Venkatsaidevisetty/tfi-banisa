@@ -58,6 +58,16 @@ button.card{cursor:pointer;touch-action:manipulation;transition:transform .16s,b
 .card.selected{transform:translateY(-8px);box-shadow:0 0 0 4px var(--turmeric),0 12px 18px #2a020c80}
 @media(hover:hover){button.card:not(.selected):hover{transform:translateY(-4px)}}
 
+/* With a photo, the group colour moves to the name panel. */
+.card-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.card.hero{--group:#a3122f}.card.heroine{--group:#96185f}.card.support{--group:#0b5a5e}
+.card.has-photo{background:var(--group);color:var(--stock)}
+.card.has-photo:not(.selected){box-shadow:0 0 0 2px var(--stock),0 5px 12px #2a020c66}
+.card.has-photo .card-te{visibility:hidden}
+.card.has-photo .card-title{color:#ffe08a}
+.credits ul{display:grid;gap:8px;padding:8px 0;font-size:15px}
+.credits a{color:inherit}
+
 /* Home */
 .home{padding:0}
 .home-art{width:100%;height:min(38vh,460px);background:#ffb52e;overflow:hidden}
