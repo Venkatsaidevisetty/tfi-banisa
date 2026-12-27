@@ -150,7 +150,12 @@
   "file": "Jaya Sudha.png"
  },
  "vk": {
-  "file": "Vennela Kishore.jpg"
+  "file": "Vennela Kishore.jpg",
+  "box": [
+   0.2,
+   0.03,
+   0.65
+  ]
  },
  "srikanth": {
   "file": "Meka Srikanth CCL.jpg"
@@ -165,7 +170,12 @@
   "file": "Ajay Actor.jpg"
  },
  "subbaraju": {
-  "file": "Subbarajuactor.jpg"
+  "file": "Subbarajuactor.jpg",
+  "box": [
+   0.23,
+   0,
+   0.6
+  ]
  },
  "raghubabu": {
   "file": "Raghu Babu.png"
@@ -177,13 +187,23 @@
   "file": "Mohan Babu Manchu.jpg"
  },
  "rajendra": {
-  "file": "Rajendra Prasad.png"
+  "file": "Rajendra Prasad.png",
+  "box": [
+   0.12,
+   0,
+   0.65
+  ]
  },
  "sreddy": {
   "file": "Ysrinusmile.jpg"
  },
  "nagababu": {
-  "file": "Kanche-Movie-Audio-Launch-15.jpg"
+  "file": "Kanche-Movie-Audio-Launch-15.jpg",
+  "box": [
+   0.08,
+   0.05,
+   0.6
+  ]
  },
  "pragathi": {
   "file": "Actress Pragathi (cropped).jpg"
