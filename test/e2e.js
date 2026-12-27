@@ -54,6 +54,7 @@ try {
   const host = await open('http://127.0.0.1:8884/');
   await shot(host, 'home');
   await host.click('.cast-link');
+  await host.waitForSelector('.cast-entry');
   assert.equal(await host.locator('.cast-entry').count(), CAST_IDS.length);
   await host.click('.cast-entry[data-cast="mahesh"] summary');
   await shot(host, 'cast');
