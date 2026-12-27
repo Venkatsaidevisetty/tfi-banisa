@@ -164,7 +164,7 @@ test('Tamil actors are dealt only when the host turns them on', () => {
     assert.ok(!cards().some((id) => TAMIL_IDS.includes(id)));
     engine.start(game, 7, Math.random, false, true);
     assert.equal(cards().length, CAST_IDS.length);
-    assert.ok(!['karthi', 'dhanush', 'kamal', 'vishal'].includes(game.pile[0]));
+    assert.ok(MOVIES.filter((m) => m.cast.includes(game.pile[0])).length >= 12, game.pile[0]);
   }
 });
 
@@ -180,6 +180,13 @@ test('everyone is dealt a full hand, however many play', () => {
   }
   assert.equal(engine.maxHand(8, 69), 7);
   assert.equal(engine.maxHand(8, 73), 9);
+});
+
+test('dubbed films answer to both their Telugu and original titles', () => {
+  assert.equal(findMovie('Robo', ['rajini', 'aish']), findMovie('Enthiran'));
+  assert.equal(findMovie('Policeodu', ['vijay', 'sam']), findMovie('Theri'));
+  assert.equal(findMovie('Khiladi', ['vishal', 'prakash']).year, 2010);
+  assert.equal(findMovie('Khiladi', ['ravi']).year, 2022);
 });
 
 test('a title shows its year once', () => {

@@ -1,9 +1,17 @@
 {
-  "siddharth": ["Nuvvostanante Nenoddantana", "Bommarillu", "Chukkallo Chandrudu", "Aata (2007 film)", "Konchem Ishtam Konchem Kashtam", "Oy! (film)", "Baava", "180 (2011 Indian film)", "Oh My Friend", "Anaganaga O Dheerudu", "Jabardasth (film)", "Theeya Velai Seiyyanum Kumaru", "Maha Samudram"],
-  "prabhudeva": ["Thotti Gang", "Kalyana Ramudu", "Oka Radha Iddaru Krishnula Pelli", "Andaru Dongale Dorikite", "Intlo Srimathi Veedhilo Kumari", "Tapana (film)", "Style (2006 film)", "Naayudamma", "Michael Madana Kamaraju", "Devi (2016 film)", "Devi 2"],
+  "siddharth": ["Nuvvostanante Nenoddantana", "Bommarillu", "Chukkallo Chandrudu", "Aata (2007 film)", "Konchem Ishtam Konchem Kashtam", "Oy! (film)", "Baava", "180 (2011 Indian film)", "Oh My Friend", "Anaganaga O Dheerudu", "Jabardasth (film)", "Theeya Velai Seiyyanum Kumaru", "Maha Samudram", "Aayutha Ezhuthu", "Boys (2003 film)", "Kaaviya Thalaivan (2014 film)", "Jigarthanda (2014 film)"],
+  "prabhudeva": ["Thotti Gang", "Kalyana Ramudu", "Oka Radha Iddaru Krishnula Pelli", "Andaru Dongale Dorikite", "Intlo Srimathi Veedhilo Kumari", "Tapana (film)", "Style (2006 film)", "Naayudamma", "Michael Madana Kamaraju", "Devi (2016 film)", "Devi 2", "Urumi (film)"],
   "arjun": ["Hanuman Junction (film)", "Sri Manjunatha (film)", "Sri Anjaneyam", "Puttintiki Ra Chelli", "Rama Rama Krishna Krishna", "Jaihind 2"],
-  "vishal": ["Satyam (2008 film)", "Thoranai"],
-  "karthi": ["Oopiri"],
-  "dhanush": ["Vaathi", "Kuberaa"],
-  "kamal": ["Unnaipol Oruvan (2009 film)", "Thoongaavanam"]
+  "vishal": ["Satyam (2008 film)", "Thoranai", "Irumbu Thirai (2018 film)", "Madha Gaja Raja", "Paayum Puli (2015 film)", "Sandakozhi 2", "Theeradha Vilaiyattu Pillai", "Malaikottai", "Poojai", "Action (2019 film)", "Rathnam (film)", "Mark Antony (2023 film)", "Enemy (2021 film)"],
+  "karthi": ["Oopiri", "Ponniyin Selvan: I", "Ponniyin Selvan: II", "Paiyaa", "Saguni", "Kadaikutty Singam", "Dev (2019 film)", "Theeran Adhigaaram Ondru", "Kaashmora", "Sulthan (2021 film)", "Naan Mahaan Alla (2010 film)", "Thambi (2019 film)", "Sardar 2", "Alex Pandian", "Biriyani (film)", "Japan (2023 film)", "Vaa Vaathiyaar"],
+  "dhanush": ["O.M: Operation Mole", "Vaathi", "Kuberaa", "Kodi (film)", "Maari 2", "Raayan", "Tere Ishk Mein", "Velaiilla Pattadhari", "Thodari", "Pattas", "Idli Kadai", "Thiruchitrambalam", "Thanga Magan (2015 film)", "3 (2012 Indian film)", "Kara (film)"],
+  "kamal": ["Unnaipol Oruvan (2009 film)", "Thoongaavanam", "Indian 2", "Thug Life (2025 film)", "Anbe Sivam", "Manmadan Ambu", "Vettaiyaadu Vilaiyaadu", "Virumaandi", "Uttama Villain", "Vishwaroopam"],
+  "rajini": ["Enthiran", "Jailer (2023 Tamil film)", "Jailer 2", "Vettaiyan", "Coolie (2025 film)", "Sivaji: The Boss", "Kabali", "Kaala (2018 film)", "Lingaa", "Kochadaiiyaan", "Petta (film)", "Annaatthe", "Darbar (film)", "Chandramukhi"],
+  "suriya": ["Rakthacharithram 2", "Ghajini (2005 film)", "7 Aum Arivu", "Etharkkum Thunindhavan", "Karuppu (film)", "Vishwanath & Sons", "Singam", "Singam II", "Si3 (film)", "Maattrraan", "Kaappaan", "Anjaan (2014 film)", "Thaanaa Serndha Koottam", "Aadhavan", "Aaru (film)", "Vel (film)", "Aayutha Ezhuthu", "Massu Engira Masilamani", "24 (2016 film)", "NGK (film)", "Ayan (film)"],
+  "vijay": ["Master (2021 film)", "Leo (2023 Indian film)", "Mersal", "Thuppakki", "Varisu", "Beast (2022 Indian film)", "The Greatest of All Time", "Theri (film)", "Sarkar (2018 film)", "Nanban (2012 film)", "Jilla", "Puli (2015 film)", "Thalaivaa", "Bigil", "Bairavaa"],
+  "ajith": ["Good Bad Ugly", "Vivegam", "Yennai Arindhaal", "Arrambam", "Mankatha", "Kireedam (2007 film)", "Viswasam", "Thunivu", "Veeram (2014 film)", "Vidaamuyarchi"],
+  "vikram": ["Anniyan", "Ponniyin Selvan: I", "Ponniyin Selvan: II", "Raavanan (2010 film)", "Iru Mugan", "Kanthaswamy", "Bheemaa", "Rajapattai", "Deiva Thirumagal", "Samurai (2002 film)", "Thaandavam", "Sketch (2018 film)", "Saamy Square"],
+  "sivak": ["Amaran (2024 film)", "Don (2022 film)", "Maaveeran (2023 film)", "Remo (film)", "Ayalaan", "Parasakthi (2026 film)", "Prince (2022 film)"],
+  "vjs": ["Super Deluxe (film)", "Kaathuvaakula Rendu Kaadhal", "Naanum Rowdy Dhaan", "Thalaivan Thalaivii", "Dharma Durai (2016 film)"],
+  "aish": ["Enthiran", "Ponniyin Selvan: I", "Ponniyin Selvan: II", "Raavanan (2010 film)"]
 }
