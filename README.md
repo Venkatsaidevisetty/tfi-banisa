@@ -1,0 +1,29 @@
+# TFI Banisa
+
+A Telugu cinema card game for 2 to 8 friends, played on their phones.
+
+Play: https://subhash928.github.io/tfi-banisa/
+
+## Rules
+
+- Everyone gets a hand of TFI cast cards. One card sits in the middle.
+- On your turn, pick a card and name a movie that has both that person and the middle one.
+- Right: your card becomes the new middle card. Wrong: you draw a card.
+- No idea? Pass and draw. If a whole round misses, a new middle card turns up.
+- Each movie works once per game. The first empty hand wins.
+
+## How it works
+
+The site is static. The host's browser runs the game, and players exchange messages
+through a public MQTT relay, so there is no server to pay for. The host must keep the tab open.
+Anyone who knew the relay topics could read a game's messages, so treat it as a party game.
+
+Movies and casts are in `src/movies.js`, taken from the Cast sections of English Wikipedia.
+
+## Develop
+
+    npm install
+    npm run dev
+    npm test              # game rules and data
+    node test/e2e.js      # full three-player game in Chrome
+    scripts/deploy.sh     # publish to GitHub Pages

@@ -1,0 +1,50 @@
+:root { --bg:#14101f; --panel:#221b36; --text:#f6f1ff; --muted:#a99fc4; --gold:#ffc94a; --hero:#e8553f; --heroine:#c0408f; --support:#2f8f83; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: radial-gradient(ellipse at top, #33204f, var(--bg) 60%) fixed var(--bg); color: var(--text); font: 16px/1.4 'Baloo Tammudu 2 Variable', system-ui, sans-serif; }
+#app { max-width: 620px; margin: 0 auto; padding: 16px 14px calc(32px + env(safe-area-inset-bottom)); }
+.screen { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+h1, h2 { font-family: Ramabhadra, sans-serif; margin: 0; }
+.logo { font-size: clamp(2.6rem, 13vw, 4rem); color: var(--gold); text-shadow: 0 4px 0 #8a2f1f; margin-top: 24px; }
+.logo-te { font-family: Ramabhadra, sans-serif; margin: -6px 0 0; color: var(--muted); }
+.tagline { max-width: 34ch; }
+.panel { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; background: var(--panel); padding: 16px; border-radius: 16px; }
+.row { display: flex; gap: 8px; width: 100%; }
+.row > * { flex: 1; min-width: 0; }
+input, select, button { font: inherit; border-radius: 10px; border: 1px solid #4a3d6e; background: #191329; color: var(--text); padding: 11px 14px; }
+button { cursor: pointer; background: #35295a; }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--gold); border-color: var(--gold); color: #241500; font-weight: 700; }
+.link { background: none; border: 0; color: var(--muted); text-decoration: underline; }
+ul { list-style: none; margin: 0; padding: 0; }
+.rules, .history { width: 100%; text-align: left; color: var(--muted); }
+.rules ul { list-style: disc; padding-left: 20px; }
+.room-code { font: 3.4rem/1 Ramabhadra, sans-serif; letter-spacing: .16em; color: var(--gold); margin: 0; }
+.invite-url, .hint { color: var(--muted); margin: 0; word-break: break-all; font-size: .9rem; }
+.players { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.players li { display: flex; gap: 8px; align-items: center; background: var(--panel); border: 2px solid transparent; border-radius: 999px; padding: 4px 12px; }
+.players li.turn { border-color: var(--gold); }
+.players li.offline { opacity: .45; }
+.players b { color: var(--gold); }
+.card { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 4px; width: 104px; min-height: 142px; padding: 10px 6px; border-radius: 12px; border: 3px solid #fff3; color: #fff; text-align: center; background: var(--support); }
+.card.hero { background: linear-gradient(160deg, var(--hero), #8a2418); }
+.card.heroine { background: linear-gradient(160deg, var(--heroine), #651b52); }
+.card.support { background: linear-gradient(160deg, var(--support), #14514a); }
+.card-te { font: 1.05rem/1.3 Ramabhadra, sans-serif; margin: auto 0; overflow-wrap: anywhere; }
+.card-name { font-size: .82rem; font-weight: 700; line-height: 1.15; }
+.card-title { font-size: .7rem; opacity: .8; }
+.card.selected { border-color: var(--gold); transform: translateY(-8px); box-shadow: 0 10px 20px #0008; }
+.card.big { width: 160px; min-height: 214px; border-color: var(--gold); }
+.card.big .card-te { font-size: 1.6rem; }
+.card.big .card-name { font-size: 1.05rem; }
+.middle p { margin: 0 0 4px; color: var(--muted); }
+.hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-top: 8px; }
+.last { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--panel); }
+.good { color: #8ff0a4; }
+.bad { color: #ff9b8e; }
+.your-turn { color: var(--gold); }
+.move { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
+.suggestions button { width: 100%; text-align: left; margin-bottom: 4px; }
+.trophy { font-size: 4rem; margin: 0; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 440px); background: #fff; color: #1b1230; padding: 12px 16px; border-radius: 12px; box-shadow: 0 8px 30px #0009; text-align: center; z-index: 10; }
+.banner { background: #7a2b20; padding: 8px 12px; border-radius: 10px; text-align: center; }

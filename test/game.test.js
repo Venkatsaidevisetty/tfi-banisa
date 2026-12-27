@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CAST, CAST_IDS } from '../src/cast.js';
+import { MOVIES } from '../src/movies.js';
+import { findMovie } from '../src/match.js';
+import * as engine from '../src/engine.js';
+
+test('movie data is consistent', () => {
+  const names = new Set();
+  for (const movie of MOVIES) {
+    assert.ok(movie.year >= 2001 && movie.year <= 2026, movie.title);
+    for (const id of [...movie.cast, ...movie.vote]) assert.ok(CAST[id], `${movie.title}: ${id}`);
+    assert.equal(new Set(movie.cast).size, movie.cast.length, `${movie.title} repeats a person`);
+    assert.equal(findMovie(movie.title), movie, `${movie.title} does not find itself`);
+    for (const alias of movie.aliases) assert.equal(findMovie(alias), movie, alias);
+    assert.ok(!names.has(movie.title), movie.title);
+    names.add(movie.title);
+  }
+  for (const id of CAST_IDS) assert.ok(MOVIES.some((m) => m.cast.includes(id)), `${id} is in no movie`);
+});
+
+test('titles forgive one typo but never mix up sequels', () => {
+  assert.equal(findMovie('Dookdu').title, 'Dookudu');
+  assert.equal(findMovie('  magadheera! ').title, 'Magadheera');
+  assert.equal(findMovie('Pushpa 2').title, 'Pushpa 2: The Rule');
+  assert.equal(findMovie('Pushpa').title, 'Pushpa: The Rise');
+  assert.equal(findMovie('F3'), null);
+  assert.equal(findMovie('some film nobody made'), null);
+});
+
+function room() {
+  const game = engine.createGame('AAAAA');
+  engine.addPlayer(game, 'a', 'Anu');
+  engine.addPlayer(game, 'b', 'Anu');
+  return game;
+}
+
+test('lobby rules', () => {
+  const game = engine.createGame('AAAAA');
+  engine.addPlayer(game, 'a', 'Anu');
+  assert.match(engine.start(game), /at least 2/);
+  engine.addPlayer(game, 'b', 'Anu');
+  assert.equal(game.players[1].name, 'Anu 2');
+  assert.equal(engine.start(game, 5), null);
+  assert.match(engine.addPlayer(game, 'c', 'Late'), /already started/);
+  const dealt = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
+  assert.equal(new Set(dealt).size, CAST_IDS.length);
+  assert.notEqual(CAST[game.pile[0]].group, 'support');
+});
+
+function rig(game, middle, hand) {
+  engine.start(game);
+  game.turn = 0;
+  game.pile = [middle];
+  game.players[0].hand = [...hand];
+  game.deck = game.deck.filter((c) => c !== middle && !hand.includes(c));
+}
+
+test('a right answer sheds the card and wins on the last one', () => {
+  const game = room();
+  rig(game, 'mahesh', ['sam']);
+  assert.equal(engine.play(game, 'a', game.turnNo, 'sam', 'Dookudu'), null);
+  assert.equal(game.phase, 'over');
+  assert.equal(game.winner, 'Anu');
+});
+
+test('a wrong answer costs a card; an unknown or used title costs nothing', () => {
+  const game = room();
+  rig(game, 'mahesh', ['sam', 'pk']);
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Not A Film'), /not in our movie list/);
+  assert.match(engine.play(game, 'b', game.turnNo, 'sam', 'Dookudu'), /not your turn/);
+  assert.match(engine.play(game, 'a', game.turnNo - 1, 'sam', 'Dookudu'), /over/);
+  assert.equal(game.players[0].hand.length, 2);
+  assert.equal(engine.play(game, 'a', game.turnNo, 'pk', 'Dookudu'), null);
+  assert.equal(game.players[0].hand.length, 3);
+  assert.equal(game.turn, 1);
+  game.turn = 0;
+  game.usedMovies = ['Dookudu'];
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Dookudu'), /already used/);
+});
+
+test('a full round of misses turns up a new middle card', () => {
+  const game = room();
+  engine.start(game);
+  const before = game.pile.length;
+  for (let i = 0; i < 2; i++) engine.pass(game, game.players[game.turn].id, game.turnNo);
+  assert.equal(game.pile.length, before + 1);
+});
+
+test('the deck never loses or copies a card', () => {
+  const game = room();
+  engine.start(game);
+  for (let i = 0; i < 300; i++) engine.pass(game, game.players[game.turn].id, game.turnNo);
+  const all = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
+  assert.equal(all.length, CAST_IDS.length);
+  assert.equal(new Set(all).size, CAST_IDS.length);
+});
+
+test('views hide other hands and player ids', () => {
+  const game = room();
+  engine.start(game);
+  const view = engine.viewFor(game, 'b');
+  assert.deepEqual(view.hand, game.players[1].hand);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'name', 'online']);
+  assert.ok(!JSON.stringify(view).includes('"id"'));
+});
