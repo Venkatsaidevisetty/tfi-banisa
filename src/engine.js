@@ -1,12 +1,13 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
-import { CAST, CAST_IDS } from './cast.js';
+import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
+import { MOVIES } from './movies.js';
 import { findMovie } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
 
 export function createGame(code) {
-  return { code, phase: 'lobby', players: [], handSize: 7, reuse: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
+  return { code, phase: 'lobby', players: [], handSize: 7, reuse: false, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
 }
 
 const note = (game, text, kind = 'info') => {
@@ -56,17 +57,24 @@ export function shuffle(list, random = Math.random) {
   return out;
 }
 
-export function start(game, handSize = game.handSize, random = Math.random, reuse = false) {
+// The cards in play. The Tamil actors join only when the host asks for them.
+export const deckIds = (tamil) => (tamil ? CAST_IDS : CAST_IDS.filter((id) => !TAMIL_IDS.includes(id)));
+
+// A card with only a few films makes a hard opening.
+const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => m.cast.includes(id)).length >= 5;
+
+export function start(game, handSize = game.handSize, random = Math.random, reuse = false, tamil = false) {
   if (game.players.length < 2) return 'You need at least 2 players.';
   game.handSize = HAND_SIZES.includes(handSize) ? handSize : 7;
   game.reuse = reuse === true;
-  let deck = shuffle(CAST_IDS, random);
-  // Open on a star, so the first turn is playable.
-  const first = deck.find((id) => CAST[id].group !== 'support');
+  game.tamil = tamil === true;
+  let deck = shuffle(deckIds(game.tamil), random);
+  // Open on a star with plenty of films, so the first turn is playable.
+  const first = deck.find(goodOpener);
   deck = deck.filter((id) => id !== first);
   game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); });
   Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null });
-  note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.reuse ? ' Movies can be used again.' : ''}`);
+  note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.tamil ? ' Tamil stars are in the deck.' : ''}${game.reuse ? ' Movies can be used again.' : ''}`);
   return null;
 }
 
@@ -169,6 +177,7 @@ export function viewFor(game, id, online = () => true) {
     phase: game.phase,
     handSize: game.handSize,
     reuse: game.reuse,
+    tamil: game.tamil,
     me,
     turn: game.turn,
     turnNo: game.turnNo,

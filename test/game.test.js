@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAST, CAST_IDS } from '../src/cast.js';
+import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
 import { findMovie } from '../src/match.js';
 import * as engine from '../src/engine.js';
@@ -46,7 +46,7 @@ test('lobby rules', () => {
   assert.equal(engine.start(game, 5), null);
   assert.match(engine.addPlayer(game, 'c', 'Late'), /already started/);
   const dealt = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
-  assert.equal(new Set(dealt).size, CAST_IDS.length);
+  assert.equal(new Set(dealt).size, engine.deckIds(false).length);
   assert.notEqual(CAST[game.pile[0]].group, 'support');
 });
 
@@ -94,8 +94,8 @@ test('the deck never loses or copies a card', () => {
   engine.start(game);
   for (let i = 0; i < 300; i++) engine.pass(game, game.players[game.turn].id, game.turnNo);
   const all = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
-  assert.equal(all.length, CAST_IDS.length);
-  assert.equal(new Set(all).size, CAST_IDS.length);
+  assert.equal(all.length, engine.deckIds(false).length);
+  assert.equal(new Set(all).size, engine.deckIds(false).length);
 });
 
 test('views hide other hands and player ids', () => {
@@ -153,4 +153,17 @@ test('leaving mid-game passes over the player, who can come back to the same han
   engine.removePlayer(game, 'b');
   engine.backToLobby(game);
   assert.equal(game.players.length, 2);
+});
+
+test('Tamil actors are dealt only when the host turns them on', () => {
+  const game = room();
+  const cards = () => [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
+  assert.ok(TAMIL_IDS.length);
+  for (let i = 0; i < 50; i++) {
+    engine.start(game, 7);
+    assert.ok(!cards().some((id) => TAMIL_IDS.includes(id)));
+    engine.start(game, 7, Math.random, false, true);
+    assert.equal(cards().length, CAST_IDS.length);
+    assert.ok(!['karthi', 'dhanush', 'kamal', 'vishal'].includes(game.pile[0]));
+  }
 });

@@ -24,6 +24,7 @@ let hostSilent = false;
 let form = null;
 let handSize = 7;
 let reuse = false;
+let tamil = false;
 
 // Text only ever goes in through textContent, so names from other players are safe.
 function h(tag, props = {}, ...children) {
@@ -189,7 +190,9 @@ function lobby() {
           HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize }, String(n))))),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
           h('span', {}, 'Allow the same movie more than once')),
-        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize, reuse) },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; } }),
+          h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
+        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize, reuse, tamil) },
           view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
         h('p', { class: 'hint' }, 'Keep this tab open: your phone runs the game.'))
       : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),

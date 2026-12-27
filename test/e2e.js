@@ -65,6 +65,7 @@ try {
   await shot(host, 'lobby');
   await host.selectOption('#hand-size', '5');
   await host.check('#reuse');
+  await host.check('#tamil');
   await host.click('#start');
   for (const page of pages) await page.waitForSelector('.table');
   assert.equal(await host.locator('img').count(), 0, 'a name was treated as HTML');

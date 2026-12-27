@@ -148,8 +148,8 @@ export async function hostRoom({ name, saved, onView, onError }) {
   return {
     id,
     code: game.code,
-    start(handSize, reuse) {
-      const error = engine.start(game, handSize, Math.random, reuse);
+    start(handSize, reuse, tamil) {
+      const error = engine.start(game, handSize, Math.random, reuse, tamil);
       if (error) onError(error); else broadcast();
     },
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
