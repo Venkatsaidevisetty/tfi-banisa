@@ -7,6 +7,10 @@ export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
 export const TURN_SECONDS = [0, 30, 60, 90]; // 0 is no limit
 export const GAME_MINUTES = [0, 10, 20, 30];
+export const MAX_TURN_SECONDS = 600;
+export const MAX_GAME_MINUTES = 180;
+
+const validLimit = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 
 // The largest hand everyone can be dealt in full, with one card left for the middle.
 export const maxHand = (players, cards = deckIds(false).length) => HAND_SIZES.filter((n) => n * players < cards).at(-1);
@@ -70,10 +74,12 @@ const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => 
 
 export function start(game, handSize = game.handSize, random = Math.random, reuse = false, tamil = false, { turnSeconds = 0, gameMinutes = 0, now = Date.now() } = {}) {
   if (game.players.length < 2) return 'You need at least 2 players.';
+  if (!validLimit(turnSeconds, MAX_TURN_SECONDS)) return `Choose 1–${MAX_TURN_SECONDS} seconds per turn or no limit.`;
+  if (!validLimit(gameMinutes, MAX_GAME_MINUTES)) return `Choose 1–${MAX_GAME_MINUTES} minutes per game or no limit.`;
   game.reuse = reuse === true;
   game.tamil = tamil === true;
-  game.turnSeconds = TURN_SECONDS.includes(turnSeconds) ? turnSeconds : 0;
-  game.gameMinutes = GAME_MINUTES.includes(gameMinutes) ? gameMinutes : 0;
+  game.turnSeconds = turnSeconds;
+  game.gameMinutes = gameMinutes;
   game.handSize = Math.min(HAND_SIZES.includes(handSize) ? handSize : 5, maxHand(game.players.length, deckIds(game.tamil).length));
   let deck = shuffle(deckIds(game.tamil), random);
   // Open on a star with plenty of films, so the first turn is playable.
