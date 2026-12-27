@@ -214,6 +214,39 @@ test('a film with too few of our cards is named, and costs nothing', () => {
 // Moves the clock on in steps of a second, as the host does.
 const wait = (game, seconds) => { for (let i = 0; i < seconds; i++) engine.tick(game, game.clockAt + 1000); };
 
+test('custom timers reach both players, reset per turn and end the game on time', () => {
+  const game = room();
+  assert.equal(engine.start(game, 5, Math.random, false, false, { turnSeconds: 45, gameMinutes: 2, now: 0 }), null);
+  for (const id of ['a', 'b']) assert.deepEqual(engine.viewFor(game, id).clock, { turn: 45000, game: 120000 });
+  const slow = game.players[game.turn];
+  wait(game, 47);
+  assert.equal(slow.hand.length, 6);
+  assert.deepEqual(engine.viewFor(game, 'b').clock, { turn: 45000, game: 73000 });
+  wait(game, 72);
+  assert.equal(game.phase, 'playing');
+  wait(game, 1);
+  assert.equal(game.phase, 'over');
+});
+
+test('each timer accepts its boundaries and can be disabled independently', () => {
+  for (const [turnSeconds, gameMinutes] of [[0, 0], [1, 0], [0, 1], [engine.MAX_TURN_SECONDS, engine.MAX_GAME_MINUTES]]) {
+    const game = room();
+    assert.equal(engine.start(game, 5, Math.random, false, false, { turnSeconds, gameMinutes }), null);
+    assert.deepEqual(engine.viewFor(game, 'a').clock, { turn: turnSeconds * 1000 || null, game: gameMinutes * 60000 || null });
+  }
+});
+
+test('invalid timers leave the lobby unchanged', () => {
+  for (const [key, max] of [['turnSeconds', engine.MAX_TURN_SECONDS], ['gameMinutes', engine.MAX_GAME_MINUTES]]) {
+    for (const value of [-1, 1.5, max + 1, NaN, Infinity, '45', null]) {
+      const game = room();
+      const before = structuredClone(game);
+      assert.ok(engine.start(game, 5, Math.random, true, true, { [key]: value }));
+      assert.deepEqual(game, before);
+    }
+  }
+});
+
 test('running out of time draws a card and ends the turn', () => {
   const game = room();
   engine.start(game, 5, Math.random, false, false, { turnSeconds: 30, now: 0 });

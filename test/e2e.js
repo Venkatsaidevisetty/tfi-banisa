@@ -75,9 +75,22 @@ try {
   await shot(host, 'lobby');
   await host.selectOption('#hand-size', '5');
   await host.check('#reuse');
-  await host.check('#tamil');
+  await host.selectOption('#turn-seconds', 'custom');
+  await host.fill('#turn-seconds-custom', '150');
+  await host.selectOption('#game-minutes', 'custom');
+  await host.fill('#game-minutes-custom', '0');
   await host.click('#start');
-  for (const page of pages) await page.waitForSelector('.table');
+  assert.equal(await host.locator('#game-minutes-custom:invalid').count(), 1);
+  await host.fill('#game-minutes-custom', '12');
+  await host.check('#tamil'); // redraw the lobby without losing custom values
+  assert.equal(await host.inputValue('#turn-seconds-custom'), '150');
+  assert.equal(await host.inputValue('#game-minutes-custom'), '12');
+  await host.click('#start');
+  for (const page of pages) {
+    await page.waitForSelector('.table');
+    assert.match(await page.textContent('.turn-clock'), /^2:/);
+    assert.match(await page.textContent('.game-clock'), /Game ends in (12:00|11:)/);
+  }
   assert.equal(await host.locator('img:not(.card-photo)').count(), 0, 'a name was treated as HTML');
 
   // The host switches apps and comes back: the game reconnects.
