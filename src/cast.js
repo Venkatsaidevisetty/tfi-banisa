@@ -20,6 +20,7 @@ const rows = [
   ['nithiin', 'Nithiin', 'నితిన్', 'Lead', 'hero'],
   ['varun', 'Varun Tej', 'వరుణ్ తేజ్', 'Mega Prince', 'hero'],
   ['dulquer', 'Dulquer Salmaan', 'దుల్కర్ సల్మాన్', 'DQ', 'hero'],
+  ['sharwanand', 'Sharwanand', 'శర్వానంద్', 'Charming Star', 'hero'],
   ['anushka', 'Anushka Shetty', 'అనుష్క శెట్టి', 'Lead', 'heroine'],
   ['sam', 'Samantha', 'సమంత', 'Lead', 'heroine'],
   ['kajal', 'Kajal Aggarwal', 'కాజల్ అగర్వాల్', 'Lead', 'heroine'],
@@ -70,6 +71,7 @@ const rows = [
   ['nagababu', 'Naga Babu', 'నాగబాబు', 'Mega Brother', 'support'],
   ['pragathi', 'Pragathi', 'ప్రగతి', 'Character', 'support'],
   ['samuthirakani', 'Samuthirakani', 'సముద్రఖని', 'Character', 'support'],
+  ['rajeev', 'Rajeev Kanakala', 'రాజీవ్ కనకాల', 'Character', 'support'],
 ];
 // Tamil stars, dealt only when the host turns them on. movies.js lists them only for lead roles,
 // including Tamil films released dubbed in Telugu.

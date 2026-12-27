@@ -113,6 +113,7 @@ Ayyare|అయ్యారే
 Baadshah_(2013_film)|బాద్ షా
 Baahubali:_The_Beginning|బాహుబలి: ది బిగినింగ్
 Baahubali_2:_The_Conclusion|బాహుబలి:ద కన్క్లూజన్
+Baanam|బాణం
 Baava|బావ
 Babloo|బబ్లూ
 Babu_Baga_Busy|బాబు బాగా బిజి
@@ -193,6 +194,7 @@ Chandi_(film)|చండీ
 Chandrahas_(film)|చంద్రహాస్
 Chandravamsam|చంద్రవంశం
 Chanti_(2004_film)|చంటి
+Chantigadu|చంటిగాడు
 Charminar_(2003_film)|చార్మినార్
 Chatrapathi_(2005_film)|ఛత్రపతి
 Chattam|చట్టం
@@ -248,6 +250,7 @@ Disco_(2012_film)|డిస్కో
 Dohchay|దోచెయ్
 Don_(2007_film)|డాన్
 Don_Seenu|డాన్ శీను
+Donga_Dongadi|దొంగ దొంగది
 Dongaata_(2015_film)|దొంగాట
 Dongala_Mutha|దొంగల ముఠా
 Dongodu|దొంగోడు - 2003 సినిమా
@@ -277,6 +280,7 @@ Evadi_Gola_Vaadidhi|ఎవడి గోల వాడిది
 Evandoi_Srivaru|ఏవండోయ్ శ్రీవారు
 Evaraina_Epudaina|ఎవరైనా ఎపుడైనా
 Evare_Athagadu|ఎవరే అతగాడు
+Express_Raja|ఎక్స్ప్రెస్ రాజా
 Extra_Ordinary_Man|ఎక్స్ట్రా ఆర్డినరీ మ్యాన్
 F2:_Fun_and_Frustration|F2 - ఫన్ అండ్ ఫ్రస్ట్రేషన్
 Family_Circus_(2001_film)|ఫ్యామిలీ సర్కస్
@@ -333,6 +337,7 @@ Hello_(2017_film)|హలో
 Hello_Guru_Prema_Kosame|హలో గురు ప్రేమ కోసమే
 Hero_(2008_film)|హీరో
 Hi_Nanna|హాయ్ నాన్న
+Hidimbha|హిడింబ
 Homam_(film)|హోమం
 Howrah_Bridge_(2018_film)|హౌరాబ్రిడ్జ్
 Hungama_(2005_film)|హంగామా
@@ -424,6 +429,7 @@ Kick_(2009_film)|కిక్
 Kick_2|కిక్ 2
 Kithakithalu|కితకితలు
 Kittu_Unnadu_Jagratha|కిట్టు ఉన్నాడు జాగ్రత్త
+Ko_Antey_Koti|కో అంటే కోటి
 Konchem_Ishtam_Konchem_Kashtam|కొంచెం ఇష్టం కొంచెం కష్టం
 Kota_Bommali_PS|కోట బొమ్మాళి పీ.ఎస్
 Kotha_Bangaru_Lokam|కొత్త బంగారు లోకం
@@ -751,6 +757,7 @@ Sambho_Siva_Sambho|శంభో శివ శంభో
 Sammohanam|సమ్మోహనం
 Sandade_Sandadi|సందడే సందడి
 Sankham|శంఖం
+Sankharavam_(2004_film)|శంఖారావం
 Sankranthiki_Vasthunam|సంక్రాంతికి వస్తున్నాం
 Sankranti_(film)|సంక్రాంతి
 Santhi_Sandesam|శాంతి సందేశం
@@ -884,6 +891,7 @@ Tuneega_Tuneega|తూనీగ తూనీగ
 Tuntari|తుంటరి
 Ullasamga_Utsahamga|ఉల్లాసంగా ఉత్సాహంగా
 Ungarala_Rambabu|ఉంగరాల రాంబాబు
+Uppena|ఉప్పెన
 Urvasivo_Rakshasivo|ఊర్వశివో రాక్షసివో
 Usha_Parinayam_(2024_film)|ఉషా పరిణయం
 Uu_Kodathara?_Ulikki_Padathara?|ఊ..కొడతారా ఉలిక్కిపడతారా
@@ -1022,7 +1030,6 @@ Avunu
 Avunu 2
 Ayodhya
 Azad
-Baanam
 Baba Sathya Sai
 Babli Bouncer
 Bachchala Malli
@@ -1059,7 +1066,6 @@ Cauliflower
 Chakkiligintha
 Chakravyuham
 Chala Bagundi
-Chantigadu
 Chaurya Paatham
 Cheekati Rajyam
 Cheppave Chirugali
@@ -1093,7 +1099,6 @@ Dheera
 Dhoom Dhaam
 Dirty Hari
 Dollar Dreams
-Donga Dongadi
 Donga Sachinollu
 Double Engine
 Dream
@@ -1111,7 +1116,6 @@ Emo Gurram Egaravachu
 Ennavalle
 Ente
 Enthentha Dooram
-Express Raja
 Falaknuma Das
 Fashion Designer s/o Ladies Tailor
 Gaami
@@ -1142,7 +1146,6 @@ Harivillu
 Heads and Tales
 Hello Meera
 Hide N Seek
-Hidimbha
 Hippi
 Hitudu
 Hope
@@ -1199,7 +1202,6 @@ Kirrak Party
 Kishkindhapuri
 Kiss
 Kittu
-Ko Antey Koti
 Kobbari Matta
 Kodanda Ramudu
 Komaram Bheem
@@ -1357,7 +1359,6 @@ Sahasam Swasaga Sagipo
 Saheba Subramanyam
 Sakutumba Saparivaara Sametam
 Sankarabharanam
-Sankharavam
 Sapta Saagaradaache Ello: Side A
 Saradaga Kasepu
 Saranam Gacchami
@@ -1406,7 +1407,6 @@ Tuk Tuk
 Tulasi Dalam
 U Turn
 Uma Maheswara Ugra Roopasya
-Uppena
 Uyyala Jampala
 Vaadu Nenu Kaadhu
 Vaareva
