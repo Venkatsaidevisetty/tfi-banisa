@@ -7,7 +7,8 @@ import homeArt from './home.svg?raw';
 import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
 import { CREDITS } from './photo-credits.js';
-import { CAST } from './cast.js';
+import { CAST, CAST_IDS } from './cast.js';
+import { castList } from './cast-list.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, titleWithYear } from './match.js';
 import { HAND_SIZES, maxHand, deckIds } from './engine.js';
@@ -191,6 +192,7 @@ function home() {
         h('li', {}, 'No idea? Pass and draw. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
+    h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
     photoCredits(),
     h('p', { class: 'version' }, `Updated ${updated()}`)));
 }
@@ -377,13 +379,15 @@ function render() {
   let screen;
   if (!view) screen = session
     ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
-    : home();
+    : location.hash === '#cast' ? castList() : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
     status && h('p', { class: 'banner', role: 'status' }, STATUS[status]), screen);
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
   animate(app, before, view);
 }
+
+window.addEventListener('hashchange', () => { if (!session && !view) { render(); window.scrollTo(0, 0); } });
 
 // Reloading the tab puts you back in your seat.
 const seat = savedSeat(sessionStorage);

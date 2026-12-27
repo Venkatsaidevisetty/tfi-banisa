@@ -7,6 +7,7 @@ import { Aedes } from 'aedes';
 import { WebSocketServer, createWebSocketStream } from 'ws';
 import { chromium } from 'playwright-core';
 import { MOVIES } from '../src/movies.js';
+import { CAST_IDS } from '../src/cast.js';
 
 execSync('npx vite build --outDir dist-e2e', { stdio: 'ignore', env: { ...process.env, VITE_BROKERS: 'ws://127.0.0.1:8883' } });
 
@@ -49,6 +50,11 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.
 try {
   const host = await open('http://127.0.0.1:8884/');
   await shot(host, 'home');
+  await host.click('.cast-link');
+  assert.equal(await host.locator('.cast-entry').count(), CAST_IDS.length);
+  await host.click('.cast-entry[data-cast="mahesh"] summary');
+  await shot(host, 'cast');
+  await host.click('text=← Back');
   await host.fill('#name', 'Host');
   await host.click('text=Create a room');
   const code = await host.textContent('.room-code');
