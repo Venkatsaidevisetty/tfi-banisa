@@ -10,7 +10,9 @@ Play: https://subhash928.github.io/tfi-banisa/
 - On your turn, pick a card and name a movie that has both that person and the middle one.
 - Right: your card becomes the new middle card. Wrong: you draw a card.
 - No idea? Use your one hint per game, or pass and draw. If a whole round misses, a new middle card turns up.
-- Each movie works once per game. The first empty hand wins.
+- None of your cards can match? You draw one automatically, and play it if it matches.
+- Each movie works once per game, unless the host allows repeats.
+- The game goes on until 1st, 2nd and 3rd place are decided.
 - Before dealing, the host can choose a preset, Custom or No limit for each timer.
   - Time per turn (1–600 seconds). Run out of time and you draw a card.
   - Game ends after (1–180 minutes). The fewest cards wins.
