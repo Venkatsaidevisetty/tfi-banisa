@@ -496,5 +496,68 @@ export const CREDITS = {
   "license": "CC BY-SA 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Kamal_Haasan_at_2023_San_Diego_Comic-Con_International_by_Gage_Skidmore,_005_(cropped).jpg"
+ },
+ "rajini": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Rajinikanth_at_Inauguration_of_MGR_Statue_%28cropped%29.jpg/500px-Rajinikanth_at_Inauguration_of_MGR_Statue_%28cropped%29.jpg",
+  "by": "Dani Charles, Silverscreen Media Inc. (https://silverscreen.in)",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Rajinikanth_at_Inauguration_of_MGR_Statue_(cropped).jpg"
+ },
+ "suriya": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Retro_audio_launch_-_Suriya.jpg/500px-Retro_audio_launch_-_Suriya.jpg",
+  "by": "Shiva CK",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Retro_audio_launch_-_Suriya.jpg"
+ },
+ "vijay": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/JosephVijay.jpg/500px-JosephVijay.jpg",
+  "by": "Prime Minister's Office ( GODL-India )",
+  "license": "GODL-India",
+  "licenseUrl": "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+  "page": "https://commons.wikimedia.org/wiki/File:JosephVijay.jpg"
+ },
+ "ajith": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Shri_Ajith_Kumar_at_Rashtrapati_Bhavan_Cropped.jpg/330px-Shri_Ajith_Kumar_at_Rashtrapati_Bhavan_Cropped.jpg",
+  "by": "President's Secretariat ( GODL-India )",
+  "license": "GODL-India",
+  "licenseUrl": "https://data.gov.in/sites/default/files/Gazette_Notification_OGDL.pdf",
+  "page": "https://commons.wikimedia.org/wiki/File:Shri_Ajith_Kumar_at_Rashtrapati_Bhavan_Cropped.jpg"
+ },
+ "vikram": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Vikram_at_the_%E2%80%98Kadaram_Kondan%E2%80%99_Press_Meet.jpg/500px-Vikram_at_the_%E2%80%98Kadaram_Kondan%E2%80%99_Press_Meet.jpg",
+  "by": "Sriram Narasimhan Silverscreen Media Inc. (https://silverscreen.in)",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Vikram_at_the_%E2%80%98Kadaram_Kondan%E2%80%99_Press_Meet.jpg"
+ },
+ "sivak": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Sivakarthikeyan_%28cropped%29.jpg/500px-Sivakarthikeyan_%28cropped%29.jpg",
+  "by": "Dani Charles Silverscreen Media Inc. (https://silverscreen.in)",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sivakarthikeyan_(cropped).jpg"
+ },
+ "vjs": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Vijay_Sethupathi_at_the_premiere_of_Merry_Christmas_2_%28cropped%29.jpg/330px-Vijay_Sethupathi_at_the_premiere_of_Merry_Christmas_2_%28cropped%29.jpg",
+  "by": "Bollywood Hungama",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Vijay_Sethupathi_at_the_premiere_of_Merry_Christmas_2_(cropped).jpg"
+ },
+ "aish": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Aishwarya_Rai_Cannes_2017.jpg/500px-Aishwarya_Rai_Cannes_2017.jpg",
+  "by": "Georges Biard",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Aishwarya_Rai_Cannes_2017.jpg"
+ },
+ "dulquer": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Dulquer_Salmaan_at_Karwaan_promotions_%28cropped%29.jpg/330px-Dulquer_Salmaan_at_Karwaan_promotions_%28cropped%29.jpg",
+  "by": "Bollywood Hungama",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Dulquer_Salmaan_at_Karwaan_promotions_(cropped).jpg"
  }
 };
