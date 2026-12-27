@@ -9,7 +9,7 @@ import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles } from './match.js';
 import { HAND_SIZES } from './engine.js';
-import { hostRoom, joinRoom, savedSeat, forgetSeat } from './net.js';
+import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -20,6 +20,7 @@ let selected = null;
 let draft = '';
 let busy = false;
 let hostSilent = false;
+let form = null;
 let handSize = 7;
 let reuse = false;
 
@@ -53,28 +54,46 @@ function picture() {
 const roomFromUrl = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const setUrl = (code) => history.replaceState(null, '', code ? `?room=${code}` : location.pathname);
 
+function resetMove() {
+  selected = null;
+  draft = '';
+  busy = false;
+  form = null;
+}
+
 function onView(next) {
   const changed = JSON.stringify(next) !== JSON.stringify(view);
   if (!changed) return;
-  if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) { selected = null; draft = ''; busy = false; }
-  // Rebuilding the screen closes the iPhone keyboard, so leave it alone while someone is typing.
-  const typing = view && document.activeElement?.id === 'movie' && next.turnNo === view.turnNo && next.phase === view.phase;
+  if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) resetMove();
   view = next;
-  if (!typing) render();
+  render();
 }
 const onError = (message) => { busy = false; toast(message); render(); };
 const onHostSilent = (silent) => { if (silent !== hostSilent) { hostSilent = silent; render(); } };
 
 function leave() {
+  if (session && view?.me !== 0) rememberLeft(session.code, session.id);
   session?.close();
   forgetSeat();
   session = null;
   view = null;
   hostSilent = false;
+  resetMove();
   setUrl('');
   render();
 }
-const onRefused = (message) => { leave(); toast(message); };
+function onRefused(message) {
+  // Joining again after closing the tab: go back to the seat this browser already has in that room.
+  const past = savedSeat(localStorage);
+  if (!view && past && !past.host && past.code === session.code && past.id !== session.id) {
+    session.close();
+    session = null;
+    guest(past.code, past.name, past.id);
+    return;
+  }
+  leave();
+  toast(message);
+}
 
 async function open(start) {
   if (busy) return;
@@ -110,7 +129,8 @@ function home() {
     const value = named();
     if (!value) return;
     if (code.value.trim().length !== 5) return toast('Room codes have 5 characters.');
-    guest(code.value.trim().toUpperCase(), value);
+    const room = code.value.trim().toUpperCase();
+    guest(room, value, takeLeftId(room));
   };
   const create = () => { const value = named(); if (value) host(value); };
   const canRejoin = past && (!invited || invited === (past.game?.code || past.code));
@@ -160,7 +180,8 @@ function lobby() {
       h('button', { class: 'primary', onclick: share }, 'Share invite link'),
       h('p', { class: 'invite-url' }, inviteLink())),
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: p.online ? '' : 'offline' },
-      p.name, p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)')))),
+      p.name, p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'),
+      amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     amHost
       ? h('div', { class: 'panel' },
         h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
@@ -174,45 +195,105 @@ function lobby() {
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
 
+// The movie box lives through redraws, so typing, the cursor and the iPhone keyboard are never disturbed.
 function moveForm() {
+  form ??= buildMoveForm();
+  form.play.disabled = busy;
+  form.play.textContent = busy ? 'Sending…' : 'Play';
+  return form.element;
+}
+
+function buildMoveForm() {
   const list = h('ul', { class: 'suggestions' });
-  const input = h('input', { id: 'movie', placeholder: 'Movie with both of them', 'aria-label': 'Movie with both of them', autocomplete: 'off', value: draft, enterkeyhint: 'go' });
+  const input = h('input', { id: 'movie', placeholder: 'Movie with both of them', 'aria-label': 'Movie with both of them', value: draft,
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'go' });
+  const play = h('button', { class: 'primary', type: 'submit', id: 'play' }, 'Play');
   const submit = () => {
-    if (!selected) return toast('Pick one of your cards first.');
+    if (busy) return;
     if (!draft.trim()) return toast('Name the movie.');
-    session.play(view.turnNo, selected, draft);
+    act(() => session.play(view.turnNo, selected, draft));
   };
   const suggest = () => {
     list.replaceChildren(...suggestTitles(draft).map((m) => h('li', {},
       h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, `${m.title} (${m.year})`))));
   };
   input.addEventListener('input', () => { draft = input.value; suggest(); });
-  return h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } },
-    input, list,
-    h('div', { class: 'row' },
-      h('button', { class: 'primary', type: 'submit', id: 'play' }, 'Play card'),
-      h('button', { type: 'button', id: 'pass', onclick: () => session.pass(view.turnNo) }, 'Pass and draw')));
+  const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play), list);
+  return { element, play };
+}
+
+// Buttons stay off until the host has answered.
+function act(send) {
+  if (busy) return;
+  busy = true;
+  render();
+  send();
+}
+
+function choose(id) {
+  selected = id === selected ? null : id;
+  render();
+  // Inside the tap, so that iPhones open the keyboard.
+  if (selected) document.getElementById('movie')?.focus();
+}
+
+// Makes nodes the children of parent without detaching the ones already there.
+function place(parent, ...nodes) {
+  const wanted = nodes.filter(Boolean);
+  [...parent.childNodes].forEach((child) => { if (!wanted.includes(child)) child.remove(); });
+  let at = parent.firstChild;
+  for (const node of wanted) {
+    if (node === at) at = at.nextSibling;
+    else parent.insertBefore(node, at);
+  }
+  return parent;
+}
+
+const tableScreen = h('section', { class: 'screen table' });
+const handArea = h('div', { class: 'hand-area' });
+const handBox = h('div', { class: 'hand' });
+const handCards = new Map();
+let historyOpen = false;
+
+function hand() {
+  for (const id of handCards.keys()) if (!view.hand.includes(id)) handCards.delete(id);
+  return place(handBox, ...view.hand.map((id) => {
+    if (!handCards.has(id)) handCards.set(id, createCard(CAST[id], { onclick: () => choose(id) }));
+    const card = handCards.get(id);
+    card.classList.toggle('selected', id === selected);
+    card.setAttribute('aria-pressed', String(id === selected));
+    return card;
+  }));
 }
 
 function table() {
   const mine = view.turn === view.me;
+  const amHost = view.me === 0;
   const current = view.players[view.turn];
   const last = view.log.at(-1);
-  return h('section', { class: 'screen table' },
+  const picking = mine && selected;
+  const alone = view.players.filter((p) => !p.left).length < 2;
+  tableScreen.classList.toggle('picking', Boolean(picking));
+  place(handArea,
+    picking && moveForm(),
+    h('div', { class: 'turn-row' },
+      h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your cards' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
+      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, 'Pass and draw')),
+    amHost && !mine && h('div', { class: 'host-row' },
+      h('button', { class: 'link', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
+      !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
+    hand());
+  return place(tableScreen,
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}` },
-      h('span', {}, i === view.me ? 'You' : p.name), h('b', {}, String(p.cards))))),
-    h('div', { class: 'middle' }, createCard(CAST[view.middle])),
+      h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, String(p.cards))))),
+    h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
     last && h('p', { class: `last ${last.kind}`, 'aria-live': 'polite' }, last.text),
-    h('div', { class: 'hand-area' }, h('h2', { class: mine ? 'your-turn' : '' }, mine ? 'Your turn' : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
-    mine && moveForm(),
-    view.me === 0 && !mine && h('button', { class: 'link', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
-    h('div', { class: 'hand' }, view.hand.map((id) => createCard(CAST[id], {
-      selected: id === selected,
-      onclick: () => { selected = id === selected ? null : id; render(); },
-    })))),
-    h('details', { class: 'history' }, h('summary', {}, 'Earlier moves'),
+    alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
+    alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
+    handArea,
+    h('details', { class: 'history', open: historyOpen, ontoggle: (e) => { historyOpen = e.target.open; } }, h('summary', {}, 'Earlier moves'),
       h('ul', {}, [...view.log].reverse().map((entry) => h('li', { class: entry.kind }, entry.text)))),
-    h('button', { class: 'link', onclick: () => { if (confirm(view.me === 0 ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game?')) leave(); } }, 'Leave game'));
+    h('button', { class: 'link', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
 }
 
 function over() {
@@ -234,9 +315,9 @@ function render() {
     ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
     : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
-  app.replaceChildren(
+  place(app,
     ...[hostSilent && h('p', { class: 'banner' }, 'The host is not answering. Ask them to keep the game tab open.'), screen].filter(Boolean));
-  if (focused === 'movie') document.getElementById('movie')?.focus();
+  if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }
 
 // Reloading the tab puts you back in your seat.

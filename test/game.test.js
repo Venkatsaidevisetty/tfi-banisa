@@ -103,7 +103,7 @@ test('views hide other hands and player ids', () => {
   engine.start(game);
   const view = engine.viewFor(game, 'b');
   assert.deepEqual(view.hand, game.players[1].hand);
-  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'name', 'online']);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
 
@@ -118,4 +118,39 @@ test('the host can allow a movie to be used again', () => {
   assert.equal(game.reuse, false);
   engine.start(game, 7, Math.random, true);
   assert.equal(engine.viewFor(game, 'a').reuse, true);
+});
+
+test('leaving the lobby frees the seat', () => {
+  const game = room();
+  engine.removePlayer(game, 'b');
+  assert.deepEqual(game.players.map((p) => p.name), ['Anu']);
+  engine.addPlayer(game, 'b', 'Anu');
+  assert.equal(game.players.length, 2);
+});
+
+test('leaving mid-game passes over the player, who can come back to the same hand', () => {
+  const game = room();
+  engine.addPlayer(game, 'c', 'Chitra');
+  engine.start(game);
+  game.turn = 1;
+  const { turnNo } = game;
+  const hand = [...game.players[1].hand];
+  engine.removePlayer(game, 'b');
+  assert.equal(game.turn, 2);
+  assert.equal(game.turnNo, turnNo + 1);
+  const pile = game.pile.length;
+  engine.pass(game, 'c', game.turnNo);
+  assert.equal(game.turn, 0);
+  engine.pass(game, 'a', game.turnNo);
+  assert.equal(game.turn, 2, 'the empty seat got a turn');
+  assert.equal(game.pile.length, pile + 1, 'a round of misses still counts the empty seat');
+  assert.equal(engine.viewFor(game, 'a').players[1].left, true);
+  engine.returnPlayer(game, 'b');
+  assert.deepEqual(game.players[1].hand, hand);
+  engine.pass(game, 'c', game.turnNo);
+  engine.pass(game, 'a', game.turnNo);
+  assert.equal(game.turn, 1);
+  engine.removePlayer(game, 'b');
+  engine.backToLobby(game);
+  assert.equal(game.players.length, 2);
 });

@@ -92,7 +92,7 @@ try {
     let page;
     await assert.doesNotReject(async () => {
       for (let i = 0; i < 100 && !page; i++) {
-        for (const p of pages) if (await p.locator('#play').count()) page = p;
+        for (const p of pages) if (await p.locator('#pass').count()) page = p;
         if (!page) await host.waitForTimeout(100);
       }
       assert.ok(page, 'nobody has the turn');
@@ -122,7 +122,7 @@ try {
       await page.click('#pass');
       passed++;
     }
-    await page.waitForFunction((was) => !document.querySelector('#play') || document.querySelector('.last').textContent !== was
+    await page.waitForFunction((was) => !document.querySelector('#pass') || document.querySelector('.last').textContent !== was
       || document.querySelector('.over'), before);
     if (turns === 2) { await shot(page, 'table-after'); await shot(pages.find((p) => p !== page), 'table'); }
     await host.waitForTimeout(60);
@@ -133,6 +133,54 @@ try {
   console.log(`finished in ${turns} turns: ${right} matches, ${wrong} wrong, ${passed} passes; ${await host.textContent('.winner')}`);
   await host.click('#again');
   for (const page of pages) await page.waitForSelector('.lobby');
+
+  // Leaving the lobby frees the seat, and joining again does not add a second one.
+  const seats = (n) => host.waitForFunction((want) => document.querySelectorAll('.players li').length === want, n);
+  const join = async (page) => {
+    await page.goto(`http://127.0.0.1:8884/?room=${code}`);
+    await page.fill('#name', 'Ravi');
+    await page.click(`text=Join room ${code}`);
+  };
+  const [ravi, other] = guests;
+  await ravi.click('text=Leave room');
+  await seats(2);
+  await join(ravi);
+  await seats(3);
+  // The host can remove a player.
+  await host.click('[aria-label="Remove Ravi"]');
+  await seats(2);
+  await ravi.waitForSelector('.home');
+  await join(ravi);
+  await seats(3);
+
+  // Leaving mid-game passes the player over, and the invite link brings back the same hand.
+  await host.click('#start');
+  await ravi.waitForSelector('.table');
+  const cards = () => ravi.$$eval('.hand .card', (list) => list.map((c) => c.dataset.id).join());
+  const dealt = await cards();
+  await ravi.click('text=Leave game');
+  await host.waitForSelector('text=Ravi (left)');
+  await join(ravi);
+  await ravi.waitForSelector('.table');
+  assert.equal(await cards(), dealt);
+  await host.waitForFunction(() => !document.body.textContent.includes('(left)'));
+  // The same after closing the tab without leaving.
+  await ravi.evaluate(() => sessionStorage.clear());
+  await join(ravi);
+  await ravi.waitForSelector('.table');
+  assert.equal(await cards(), dealt);
+
+  // An unknown title keeps the text and the cursor in place.
+  let turn;
+  await host.waitForSelector('.table');
+  for (const p of [host, ravi, other]) if (await p.locator('#pass').count()) turn = p;
+  await turn.click('.hand .card');
+  await turn.keyboard.type('Zzfilm');
+  await turn.keyboard.press('Enter');
+  await turn.waitForSelector('#toast:not([hidden])');
+  await turn.waitForSelector('#play:not([disabled])');
+  await turn.keyboard.type('Q');
+  assert.equal(await turn.inputValue('#movie'), 'ZzfilmQ');
   assert.deepEqual(errors, []);
   console.log('PASS');
 } finally {

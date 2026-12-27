@@ -72,6 +72,12 @@ function listen(client, topic, handler) {
   });
 }
 
+// Lets the last messages out before closing.
+function hangUp(client) {
+  client.end();
+  setTimeout(() => client.end(true), 3000);
+}
+
 export async function hostRoom({ name, saved, onView, onError }) {
   let client;
   let game = saved?.game;
@@ -121,6 +127,11 @@ export async function hostRoom({ name, saved, onView, onError }) {
     if (typeof from !== 'string' || !/^[A-Z0-9]{20}$/.test(from) || from === id) return;
     seen.set(from, Date.now());
     const known = game.players.some((p) => p.id === from);
+    if (message.type === 'leave') {
+      if (known) { engine.removePlayer(game, from); broadcast(); }
+      return;
+    }
+    if (game.players.find((p) => p.id === from)?.left) { engine.returnPlayer(game, from); broadcast(); }
     if (message.type === 'join' && !known) {
       const error = engine.addPlayer(game, from, message.name);
       if (error) send(client, `${base}/p/${from}`, { type: 'refused', error });
@@ -145,7 +156,20 @@ export async function hostRoom({ name, saved, onView, onError }) {
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
     again() { engine.backToLobby(game); broadcast(); },
-    close() { release(); clearInterval(timer); client.end(true); },
+    remove(name) {
+      const player = game.players.find((p) => p.name === name);
+      if (!player || player.id === id) return;
+      engine.removePlayer(game, player.id);
+      send(client, `${base}/p/${player.id}`, { type: 'refused', error: 'The host removed you from the game.' });
+      broadcast();
+    },
+    close() {
+      release();
+      clearInterval(timer);
+      game.players.filter((p) => p.id !== id)
+        .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: 'The host closed the room.' }));
+      hangUp(client);
+    },
   };
 }
 
@@ -155,9 +179,11 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
   let heard = 0;
   // A move is repeated until the host answers: it is lost if the host's phone was asleep.
   let pending = null;
+  let closed = false;
   const startedAt = Date.now();
   const tell = (message) => send(client, `${base}/host`, { ...message, id });
   listen(client, `${base}/p/${id}`, (message) => {
+    if (closed) return;
     heard = Date.now();
     if (message.type === 'view') {
       if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing')) pending = null;
@@ -166,7 +192,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     else if (message.type === 'error') { pending = null; onError(message.error); }
     else if (message.type === 'refused') onRefused(message.error);
   });
-  const hello = () => tell({ type: 'join', name });
+  const hello = () => { if (!closed) tell({ type: 'join', name }); };
   client.on('connect', hello);
   hello();
   const timer = setInterval(() => {
@@ -179,7 +205,12 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     code,
     play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
-    close() { clearInterval(timer); client.end(true); },
+    close() {
+      closed = true;
+      clearInterval(timer);
+      tell({ type: 'leave' });
+      hangUp(client);
+    },
   };
 }
 
@@ -191,6 +222,19 @@ function save(seat) {
 }
 export function savedSeat(store) {
   try { return JSON.parse(store.getItem(KEY)); } catch { return null; }
+}
+// After leaving, the same browser gets the same seat if it joins that room again.
+const LEFT_KEY = 'tfi-banisa-left';
+export function rememberLeft(code, id) {
+  try { localStorage.setItem(LEFT_KEY, JSON.stringify({ code, id })); } catch { /* private mode */ }
+}
+export function takeLeftId(code) {
+  try {
+    const left = JSON.parse(localStorage.getItem(LEFT_KEY));
+    if (left?.code !== code) return undefined;
+    localStorage.removeItem(LEFT_KEY);
+    return left.id;
+  } catch { return undefined; }
 }
 export function forgetSeat() {
   try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* private mode */ }

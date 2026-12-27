@@ -25,6 +25,28 @@ export function addPlayer(game, id, name) {
   return null;
 }
 
+const active = (game) => game.players.filter((p) => !p.left);
+
+// Someone left, or the host removed them. Before the deal the seat is freed. After it, their hand is
+// kept and their turns are passed over, so that they can come back.
+export function removePlayer(game, id) {
+  const player = game.players.find((p) => p.id === id);
+  if (!player || player.left) return;
+  if (game.phase === 'lobby') game.players = game.players.filter((p) => p !== player);
+  else {
+    player.left = true;
+    if (game.phase === 'playing' && game.players[game.turn] === player) nextTurn(game);
+  }
+  note(game, `${player.name} left.`);
+}
+
+export function returnPlayer(game, id) {
+  const player = game.players.find((p) => p.id === id);
+  if (!player?.left) return;
+  player.left = false;
+  note(game, `${player.name} is back.`);
+}
+
 export function shuffle(list, random = Math.random) {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) {
@@ -61,7 +83,8 @@ function draw(game, player, random) {
 }
 
 function nextTurn(game) {
-  game.turn = (game.turn + 1) % game.players.length;
+  if (!active(game).length) return;
+  do game.turn = (game.turn + 1) % game.players.length; while (game.players[game.turn].left);
   game.turnNo++;
 }
 
@@ -69,7 +92,7 @@ function nextTurn(game) {
 function miss(game, player, random) {
   draw(game, player, random);
   game.misses++;
-  if (game.misses >= game.players.length) {
+  if (game.misses >= active(game).length) {
     refill(game, random);
     if (game.deck.length) {
       game.pile.push(game.deck.shift());
@@ -134,6 +157,7 @@ export function skip(game, turnNo) {
 
 export function backToLobby(game) {
   Object.assign(game, { phase: 'lobby', deck: [], pile: [], usedMovies: [], log: [], winner: null, misses: 0 });
+  game.players = active(game);
   game.players.forEach((p) => { p.hand = []; });
 }
 
@@ -150,7 +174,7 @@ export function viewFor(game, id, online = () => true) {
     turnNo: game.turnNo,
     middle: game.pile.at(-1) ?? null,
     hand: me < 0 ? [] : game.players[me].hand,
-    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: online(p.id), host: i === 0 })),
+    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: i === 0 })),
     log: game.log,
     winner: game.winner,
   };
