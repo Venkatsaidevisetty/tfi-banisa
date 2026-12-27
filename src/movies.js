@@ -20,7 +20,7 @@ Eega|2012|Eega|nani sam sreddy|
 Jersey|2019|Jersey_(2019_film)|nani raoramesh sathyaraj|
 Hanu-Man|2024|Hanu-Man|ravi vk samuthirakani|Jai Hanuman
 Game Changer|2025|Game_Changer_(film)|charan brahmi sunil vk srikanth raghubabu naresh samuthirakani|
-Magadheera|2009|Magadheera|charan kajal brahmi sunil raoramesh srihari|Maghadheera;Magadhira;Magdheera
+Magadheera|2009|Magadheera|chiru charan kajal brahmi sunil raoramesh srihari|Maghadheera;Magadhira;Magdheera
 Hi Nanna|2023|Hi_Nanna|nani shruti nassar|
 Kannappa|2025|Kannappa_(film)|prabhas kajal brahmi raghubabu mukesh mohanbabu|
 Saaho|2019|Saaho|prabhas tanikella muralis vk|Saho

@@ -40,6 +40,7 @@ COMMON = set('ali sunil ajay srikanth naresh ravi nani ram rajendra pragathi ven
 ALWAYS = {
     ('Hanu-Man', 'ravi'), ('Kalki 2898 AD', 'keerthy'),  # credited voice of a character
     ('Vedam (film)', 'anushka'),  # her voice was dubbed; the page words it unusually
+    ('Magadheera', 'chiru'),  # appears in person; archive footage was used as well
 }
 NEVER = {
     ('Mahanati', 'charan'),  # a child actor with the same name
