@@ -116,8 +116,13 @@ qid = lambda url: url.rsplit('/', 1)[-1]
 plain_title = lambda t: re.sub(r'\s*\([^()]*(?:film|series|soundtrack)[^()]*\)$', '', t)
 
 # ---- People ----
-CARDS = re.findall(r"\['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read())
-ORDER = {i: n for n, (i, _) in enumerate(CARDS)}
+ALL_CARDS = re.findall(r"\['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read())
+ORDER = {i: n for n, (i, _) in enumerate(ALL_CARDS)}
+# Tamil stars count only where they play the lead in a film made in Telugu (dubs do not count).
+# Those films are chosen by hand in tamil-leads.json, by Wikipedia page.
+LEADS = json.load(open(os.path.join(ROOT, 'scripts/tamil-leads.json')))
+LEAD_PAGES = {page for pages in LEADS.values() for page in pages}
+CARDS = [c for c in ALL_CARDS if c[0] not in LEADS]
 
 
 def get_people():
@@ -182,6 +187,8 @@ def get_films():
             films.setdefault(t.strip().replace('_', ' '), int(name[-4:]))
     for t, c in CURATED.items():
         films.setdefault(t, int(c['year']))
+    for t in LEAD_PAGES:
+        films.setdefault(t, 0)
     # Films in the actors' own filmographies, for those the two sources above miss.
     names = [n for p in PEOPLE.values() for n in p['names'][:1]]
     names += [re.sub(r' \(.*', '', n) + ' filmography' for n in names]
@@ -203,7 +210,7 @@ for t, y in FILMS.items():
             and not re.search(r'TV series|film series|franchise', p['page']) \
             and not re.search(r"^'''.{0,400}\b(?:television|web|TV|streaming) series\b", p['text'], re.M):
         # A filmography (year 0) also lists films in other languages, including remakes of Telugu films.
-        if y or (is_telugu(p['text']) and lead_year(p['text'], 0)):
+        if y or p['page'] in LEAD_PAGES or (is_telugu(p['text']) and lead_year(p['text'], 0)):
             FILM[p['page']] = {'text': p['text'], 'year': y or lead_year(p['text'], 0)}
 
 
@@ -288,6 +295,7 @@ def read_cast(page, text):
 rows = []
 for page, f in FILM.items():
     cast, known = read_cast(page, f['text']), CURATED.get(page)
+    cast |= {i for i, pages in LEADS.items() if page in pages}
     year = int(known['year']) if known else lead_year(f['text'], f['year'])
     if len(cast) < 2 or not FIRST_YEAR <= year <= LAST_YEAR:
         continue
@@ -301,6 +309,8 @@ for e in json.load(open(os.path.join(ROOT, 'scripts/extra-films.json'))):
         continue
     rows.append({'page': e['source'], 'title': e['title'], 'year': e['year'], 'cast': set(e['cast']),
                  'aliases': list(e['aliases']), 'votes': 0, 'extra': True})
+missing = LEAD_PAGES - {r['page'] for r in rows}
+assert not missing, f'tamil-leads.json names pages that are not in the list: {missing}'
 rows.sort(key=lambda r: (-r['votes'], r['page'], r['title']))
 
 # ---- Other spellings, from Wikipedia redirects ----
@@ -363,6 +373,6 @@ total = sum(count.values())
 backed = sum(len(r['cast'] & OTHER[r['page']]) for r in rows)
 pairs = {(a, b) for r in rows for a in r['cast'] for b in r['cast'] if a < b}
 print(f'{len(rows)} films, {total} credits ({backed} also in IMDb or Wikidata), '
-      f'{len(pairs)} of {len(CARDS) * (len(CARDS) - 1) // 2} pairs share a film')
-print('Fewest films:', sorted(((count[i], i) for i, _ in CARDS))[:12])
+      f'{len(pairs)} of {len(ALL_CARDS) * (len(ALL_CARDS) - 1) // 2} pairs share a film')
+print('Fewest films:', sorted(((count[i], i) for i, _ in ALL_CARDS))[:12])
 print('In IMDb or Wikidata only (left out):', sum(len(OTHER[r['page']] - r['cast']) for r in rows))

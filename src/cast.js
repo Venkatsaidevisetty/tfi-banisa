@@ -70,6 +70,18 @@ const rows = [
   ['pragathi', 'Pragathi', 'ప్రగతి', 'Character', 'support'],
   ['samuthirakani', 'Samuthirakani', 'సముద్రఖని', 'Character', 'support'],
 ];
+// Tamil stars, dealt only when the host turns them on. movies.js lists them only for lead roles.
+const tamilRows = [
+  ['siddharth', 'Siddharth', 'సిద్ధార్థ్', 'Tamil star', 'hero'],
+  ['prabhudeva', 'Prabhu Deva', 'ప్రభుదేవా', 'Tamil star', 'hero'],
+  ['arjun', 'Arjun Sarja', 'అర్జున్ సర్జా', 'Action King', 'hero'],
+  ['vishal', 'Vishal', 'విశాల్', 'Tamil star', 'hero'],
+  ['karthi', 'Karthi', 'కార్తీ', 'Tamil star', 'hero'],
+  ['dhanush', 'Dhanush', 'ధనుష్', 'Tamil star', 'hero'],
+  ['kamal', 'Kamal Haasan', 'కమల్ హాసన్', 'Ulaganayagan', 'hero'],
+];
+rows.push(...tamilRows);
+export const TAMIL_IDS = tamilRows.map((r) => r[0]);
 export const CAST = Object.fromEntries(
   rows.map(([id, name, te, title, group]) => [id, { id, name, te, title, group }]),
 );
