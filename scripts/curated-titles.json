@@ -1,0 +1,615 @@
+{
+ "Dookudu": {
+  "title": "Dookudu",
+  "year": "2011",
+  "aliases": []
+ },
+ "Manam (film)": {
+  "title": "Manam",
+  "year": "2014",
+  "aliases": []
+ },
+ "Baahubali: The Beginning": {
+  "title": "Baahubali: The Beginning",
+  "year": "2015",
+  "aliases": [
+   "Baahubali",
+   "Bahubali",
+   "Baahubali 1",
+   "Bahubali 1"
+  ]
+ },
+ "Baahubali 2: The Conclusion": {
+  "title": "Baahubali 2: The Conclusion",
+  "year": "2017",
+  "aliases": [
+   "Baahubali 2",
+   "Bahubali 2"
+  ]
+ },
+ "RRR": {
+  "title": "RRR",
+  "year": "2022",
+  "aliases": [
+   "Roudram Ranam Rudhiram"
+  ]
+ },
+ "Magadheera": {
+  "title": "Magadheera",
+  "year": "2009",
+  "aliases": []
+ },
+ "Attarintiki Daredi": {
+  "title": "Attarintiki Daredi",
+  "year": "2013",
+  "aliases": [
+   "Atharintiki Daredi"
+  ]
+ },
+ "Pokiri": {
+  "title": "Pokiri",
+  "year": "2006",
+  "aliases": []
+ },
+ "Athadu": {
+  "title": "Athadu",
+  "year": "2005",
+  "aliases": []
+ },
+ "Khaleja": {
+  "title": "Khaleja",
+  "year": "2010",
+  "aliases": [
+   "Mahesh Khaleja"
+  ]
+ },
+ "Seethamma Vakitlo Sirimalle Chettu": {
+  "title": "Seethamma Vakitlo Sirimalle Chettu",
+  "year": "2013",
+  "aliases": [
+   "SVSC"
+  ]
+ },
+ "Srimanthudu": {
+  "title": "Srimanthudu",
+  "year": "2015",
+  "aliases": [
+   "Srimantudu"
+  ]
+ },
+ "Sarileru Neekevvaru": {
+  "title": "Sarileru Neekevvaru",
+  "year": "2020",
+  "aliases": []
+ },
+ "Guntur Kaaram": {
+  "title": "Guntur Kaaram",
+  "year": "2024",
+  "aliases": [
+   "Guntur Karam"
+  ]
+ },
+ "Gabbar Singh (film)": {
+  "title": "Gabbar Singh",
+  "year": "2012",
+  "aliases": []
+ },
+ "Bheemla Nayak": {
+  "title": "Bheemla Nayak",
+  "year": "2022",
+  "aliases": [
+   "Bhimla Nayak"
+  ]
+ },
+ "Pushpa: The Rise": {
+  "title": "Pushpa: The Rise",
+  "year": "2021",
+  "aliases": [
+   "Pushpa",
+   "Pushpa 1"
+  ]
+ },
+ "Pushpa 2: The Rule": {
+  "title": "Pushpa 2: The Rule",
+  "year": "2024",
+  "aliases": [
+   "Pushpa 2"
+  ]
+ },
+ "Ala Vaikunthapurramuloo": {
+  "title": "Ala Vaikunthapurramuloo",
+  "year": "2020",
+  "aliases": [
+   "AVPL",
+   "Ala Vaikuntapuramulo",
+   "Ala Vaikunthapurramlo"
+  ]
+ },
+ "Race Gurram": {
+  "title": "Race Gurram",
+  "year": "2014",
+  "aliases": []
+ },
+ "Julayi": {
+  "title": "Julayi",
+  "year": "2012",
+  "aliases": [
+   "Julai"
+  ]
+ },
+ "S/O Satyamurthy": {
+  "title": "S/O Satyamurthy",
+  "year": "2015",
+  "aliases": [
+   "Son of Satyamurthy"
+  ]
+ },
+ "Sarrainodu": {
+  "title": "Sarrainodu",
+  "year": "2016",
+  "aliases": []
+ },
+ "Arya 2": {
+  "title": "Arya 2",
+  "year": "2009",
+  "aliases": [
+   "Aarya 2"
+  ]
+ },
+ "Vedam (film)": {
+  "title": "Vedam",
+  "year": "2010",
+  "aliases": []
+ },
+ "Rudhramadevi (film)": {
+  "title": "Rudhramadevi",
+  "year": "2015",
+  "aliases": [
+   "Rudramadevi"
+  ]
+ },
+ "Mirchi (film)": {
+  "title": "Mirchi",
+  "year": "2013",
+  "aliases": []
+ },
+ "Darling (2010 film)": {
+  "title": "Darling",
+  "year": "2010",
+  "aliases": []
+ },
+ "Chatrapathi (2005 film)": {
+  "title": "Chatrapathi",
+  "year": "2005",
+  "aliases": [
+   "Chathrapathi"
+  ]
+ },
+ "Varsham (2004 film)": {
+  "title": "Varsham",
+  "year": "2004",
+  "aliases": []
+ },
+ "Billa (2009 film)": {
+  "title": "Billa",
+  "year": "2009",
+  "aliases": []
+ },
+ "Kalki 2898 AD": {
+  "title": "Kalki 2898 AD",
+  "year": "2024",
+  "aliases": [
+   "Kalki"
+  ]
+ },
+ "Bujjigadu": {
+  "title": "Bujjigadu",
+  "year": "2008",
+  "aliases": []
+ },
+ "Khaidi No. 150": {
+  "title": "Khaidi No. 150",
+  "year": "2017",
+  "aliases": [
+   "Khaidi 150",
+   "Khaidi Number 150"
+  ]
+ },
+ "Sye Raa Narasimha Reddy": {
+  "title": "Sye Raa Narasimha Reddy",
+  "year": "2019",
+  "aliases": [
+   "Syeraa",
+   "Sye Raa",
+   "Saira Narasimha Reddy"
+  ]
+ },
+ "Waltair Veerayya": {
+  "title": "Waltair Veerayya",
+  "year": "2023",
+  "aliases": [
+   "Valtheru Veerayya"
+  ]
+ },
+ "Godfather (2022 film)": {
+  "title": "Godfather",
+  "year": "2022",
+  "aliases": [
+   "God Father"
+  ]
+ },
+ "Tagore (film)": {
+  "title": "Tagore",
+  "year": "2003",
+  "aliases": [
+   "Tagur"
+  ]
+ },
+ "Stalin (2006 film)": {
+  "title": "Stalin",
+  "year": "2006",
+  "aliases": []
+ },
+ "Simha (film)": {
+  "title": "Simha",
+  "year": "2010",
+  "aliases": []
+ },
+ "Legend (2014 film)": {
+  "title": "Legend",
+  "year": "2014",
+  "aliases": []
+ },
+ "Akhanda": {
+  "title": "Akhanda",
+  "year": "2021",
+  "aliases": []
+ },
+ "Veera Simha Reddy": {
+  "title": "Veera Simha Reddy",
+  "year": "2023",
+  "aliases": [
+   "Veerasimha Reddy"
+  ]
+ },
+ "Bhagavanth Kesari": {
+  "title": "Bhagavanth Kesari",
+  "year": "2023",
+  "aliases": [
+   "Bhagwant Kesari"
+  ]
+ },
+ "Sri Rama Rajyam": {
+  "title": "Sri Rama Rajyam",
+  "year": "2011",
+  "aliases": [
+   "Sriramarajyam"
+  ]
+ },
+ "Oopiri": {
+  "title": "Oopiri",
+  "year": "2016",
+  "aliases": []
+ },
+ "Bangarraju": {
+  "title": "Bangarraju",
+  "year": "2022",
+  "aliases": []
+ },
+ "King (2008 film)": {
+  "title": "King",
+  "year": "2008",
+  "aliases": []
+ },
+ "Don (2007 film)": {
+  "title": "Don",
+  "year": "2007",
+  "aliases": []
+ },
+ "Gopala Gopala (2015 film)": {
+  "title": "Gopala Gopala",
+  "year": "2015",
+  "aliases": []
+ },
+ "F2: Fun and Frustration": {
+  "title": "F2: Fun and Frustration",
+  "year": "2019",
+  "aliases": [
+   "F2"
+  ]
+ },
+ "Nuvvu Naaku Nachav": {
+  "title": "Nuvvu Naaku Nachav",
+  "year": "2001",
+  "aliases": [
+   "Nuvvu Naku Nachav"
+  ]
+ },
+ "Lakshmi (2006 film)": {
+  "title": "Lakshmi",
+  "year": "2006",
+  "aliases": [
+   "Laxmi"
+  ]
+ },
+ "Venky Mama": {
+  "title": "Venky Mama",
+  "year": "2019",
+  "aliases": []
+ },
+ "Baadshah (2013 film)": {
+  "title": "Baadshah",
+  "year": "2013",
+  "aliases": [
+   "Badshah"
+  ]
+ },
+ "Brindavanam (2010 film)": {
+  "title": "Brindavanam",
+  "year": "2010",
+  "aliases": [
+   "Brindaavanam"
+  ]
+ },
+ "Aravinda Sametha Veera Raghava": {
+  "title": "Aravinda Sametha Veera Raghava",
+  "year": "2018",
+  "aliases": [
+   "Aravinda Sametha"
+  ]
+ },
+ "Janatha Garage": {
+  "title": "Janatha Garage",
+  "year": "2016",
+  "aliases": [
+   "Janata Garage"
+  ]
+ },
+ "Temper (film)": {
+  "title": "Temper",
+  "year": "2015",
+  "aliases": []
+ },
+ "Nannaku Prematho": {
+  "title": "Nannaku Prematho",
+  "year": "2016",
+  "aliases": [
+   "Nannaku Premato"
+  ]
+ },
+ "Yamadonga": {
+  "title": "Yamadonga",
+  "year": "2007",
+  "aliases": []
+ },
+ "Adhurs": {
+  "title": "Adhurs",
+  "year": "2010",
+  "aliases": [
+   "Adurs"
+  ]
+ },
+ "Rangasthalam": {
+  "title": "Rangasthalam",
+  "year": "2018",
+  "aliases": []
+ },
+ "Dhruva (2016 film)": {
+  "title": "Dhruva",
+  "year": "2016",
+  "aliases": []
+ },
+ "Yevadu": {
+  "title": "Yevadu",
+  "year": "2014",
+  "aliases": [
+   "Evadu"
+  ]
+ },
+ "Naayak": {
+  "title": "Naayak",
+  "year": "2013",
+  "aliases": [
+   "Nayak"
+  ]
+ },
+ "Govindudu Andarivadele": {
+  "title": "Govindudu Andarivadele",
+  "year": "2014",
+  "aliases": [
+   "Govindudu Andari Vadele"
+  ]
+ },
+ "Vikramarkudu": {
+  "title": "Vikramarkudu",
+  "year": "2006",
+  "aliases": []
+ },
+ "Kick (2009 film)": {
+  "title": "Kick",
+  "year": "2009",
+  "aliases": []
+ },
+ "Krishna (2008 film)": {
+  "title": "Krishna",
+  "year": "2008",
+  "aliases": []
+ },
+ "Krack (film)": {
+  "title": "Krack",
+  "year": "2021",
+  "aliases": [
+   "Crack"
+  ]
+ },
+ "Dhamaka (2022 film)": {
+  "title": "Dhamaka",
+  "year": "2022",
+  "aliases": []
+ },
+ "Eega": {
+  "title": "Eega",
+  "year": "2012",
+  "aliases": []
+ },
+ "Middle Class Abbayi": {
+  "title": "Middle Class Abbayi",
+  "year": "2017",
+  "aliases": [
+   "MCA"
+  ]
+ },
+ "Shyam Singha Roy": {
+  "title": "Shyam Singha Roy",
+  "year": "2021",
+  "aliases": []
+ },
+ "Dasara (film)": {
+  "title": "Dasara",
+  "year": "2023",
+  "aliases": []
+ },
+ "Mahanati": {
+  "title": "Mahanati",
+  "year": "2018",
+  "aliases": []
+ },
+ "Geetha Govindam": {
+  "title": "Geetha Govindam",
+  "year": "2018",
+  "aliases": [
+   "Geeta Govindam"
+  ]
+ },
+ "Kushi (2023 film)": {
+  "title": "Kushi",
+  "year": "2023",
+  "aliases": [
+   "Khushi 2023"
+  ]
+ },
+ "Majili": {
+  "title": "Majili",
+  "year": "2019",
+  "aliases": []
+ },
+ "Tadakha": {
+  "title": "Tadakha",
+  "year": "2013",
+  "aliases": []
+ },
+ "100% Love (2011 film)": {
+  "title": "100% Love",
+  "year": "2011",
+  "aliases": [
+   "100 Percent Love",
+   "Hundred Percent Love"
+  ]
+ },
+ "Ready (2008 film)": {
+  "title": "Ready",
+  "year": "2008",
+  "aliases": []
+ },
+ "Nenu Sailaja": {
+  "title": "Nenu Sailaja",
+  "year": "2016",
+  "aliases": [
+   "Nenu Shailaja"
+  ]
+ },
+ "Loukyam": {
+  "title": "Loukyam",
+  "year": "2014",
+  "aliases": []
+ },
+ "Goutham Nanda": {
+  "title": "Goutham Nanda",
+  "year": "2017",
+  "aliases": [
+   "Gautham Nanda"
+  ]
+ },
+ "A Aa": {
+  "title": "A Aa",
+  "year": "2016",
+  "aliases": [
+   "Aa Aa"
+  ]
+ },
+ "Bheeshma (2020 film)": {
+  "title": "Bheeshma",
+  "year": "2020",
+  "aliases": [
+   "Bhishma"
+  ]
+ },
+ "Fidaa": {
+  "title": "Fidaa",
+  "year": "2017",
+  "aliases": [
+   "Fida"
+  ]
+ },
+ "Loafer (2015 film)": {
+  "title": "Loafer",
+  "year": "2015",
+  "aliases": []
+ },
+ "Bommarillu": {
+  "title": "Bommarillu",
+  "year": "2006",
+  "aliases": []
+ },
+ "Mr. Perfect (film)": {
+  "title": "Mr. Perfect",
+  "year": "2011",
+  "aliases": [
+   "Mister Perfect"
+  ]
+ },
+ "Virata Parvam": {
+  "title": "Virata Parvam",
+  "year": "2022",
+  "aliases": []
+ },
+ "Agnyaathavaasi": {
+  "title": "Agnyaathavaasi",
+  "year": "2018",
+  "aliases": [
+   "Agnathavasi",
+   "Agnyathavasi"
+  ]
+ },
+ "Bro (2023 film)": {
+  "title": "Bro",
+  "year": "2023",
+  "aliases": []
+ },
+ "Saaho": {
+  "title": "Saaho",
+  "year": "2019",
+  "aliases": [
+   "Saho"
+  ]
+ },
+ "Radhe Shyam": {
+  "title": "Radhe Shyam",
+  "year": "2022",
+  "aliases": []
+ },
+ "Nuvvostanante Nenoddantana": {
+  "title": "Nuvvostanante Nenoddantana",
+  "year": "2005",
+  "aliases": [
+   "NVNO"
+  ]
+ },
+ "Unnaipol Oruvan (2009 film)": {
+  "title": "Eenadu",
+  "year": "2009",
+  "aliases": [
+   "Unnaipol Oruvan"
+  ]
+ }
+}
