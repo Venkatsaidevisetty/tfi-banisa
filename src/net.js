@@ -15,12 +15,48 @@ export const newPlayerId = () => random(20);
 // The first character of a room code says which broker the room lives on.
 const brokerFor = (code) => BROKERS[LETTERS.indexOf(code[0]) % BROKERS.length];
 
+// iPhones freeze a tab when the screen locks or the player switches apps, and the socket can come back dead
+// while still looking open. Dropping it on return makes the client reconnect and resync.
+function reconnectOnReturn(client) {
+  if (typeof document === 'undefined') return;
+  let hiddenAt = 0;
+  const changed = () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 3000) { hiddenAt = 0; client.stream?.destroy(); }
+  };
+  document.addEventListener('visibilitychange', changed);
+  client.once('end', () => document.removeEventListener('visibilitychange', changed));
+}
+
+// Stops the host's screen from dimming and locking mid-game, where the browser allows it.
+function keepAwake() {
+  if (typeof document === 'undefined' || !navigator.wakeLock) return () => {};
+  let lock = null;
+  let done = false;
+  const request = async () => {
+    if (done || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      if (done) lock.release();
+    } catch { /* low battery mode, or not allowed yet */ }
+  };
+  document.addEventListener('visibilitychange', request);
+  document.addEventListener('click', request);
+  request();
+  return () => {
+    done = true;
+    lock?.release().catch(() => {});
+    document.removeEventListener('visibilitychange', request);
+    document.removeEventListener('click', request);
+  };
+}
+
 function connect(url) {
   return new Promise((resolve, reject) => {
     const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30 });
     const fail = () => { client.end(true); reject(new Error('Could not reach the game relay.')); };
     const timer = setTimeout(fail, 8000);
-    client.once('connect', () => { clearTimeout(timer); resolve(client); });
+    client.once('connect', () => { clearTimeout(timer); reconnectOnReturn(client); resolve(client); });
     client.on('error', () => {});
   });
 }
@@ -67,6 +103,9 @@ export async function hostRoom({ name, saved, onView, onError }) {
   };
 
   function apply(from, message) {
+    // A move that was sent twice, or arrived after its turn ended, just gets the current state back.
+    if (from !== id && (message.type === 'play' || message.type === 'pass')
+      && (game.phase !== 'playing' || message.turnNo !== game.turnNo)) return sendTo(from);
     let error = null;
     if (message.type === 'play') error = engine.play(game, from, message.turnNo, message.card, message.title);
     else if (message.type === 'pass') error = engine.pass(game, from, message.turnNo);
@@ -93,19 +132,20 @@ export async function hostRoom({ name, saved, onView, onError }) {
   client.on('connect', broadcast);
   const timer = setInterval(broadcast, PING_MS);
   broadcast();
+  const release = keepAwake();
 
   return {
     id,
     code: game.code,
-    start(handSize) {
-      const error = engine.start(game, handSize);
+    start(handSize, reuse) {
+      const error = engine.start(game, handSize, Math.random, reuse);
       if (error) onError(error); else broadcast();
     },
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
     again() { engine.backToLobby(game); broadcast(); },
-    close() { clearInterval(timer); client.end(true); },
+    close() { release(); clearInterval(timer); client.end(true); },
   };
 }
 
@@ -113,27 +153,32 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
   const client = await connect(brokerFor(code));
   const base = `${ROOT}/${code}`;
   let heard = 0;
+  // A move is repeated until the host answers: it is lost if the host's phone was asleep.
+  let pending = null;
   const startedAt = Date.now();
   const tell = (message) => send(client, `${base}/host`, { ...message, id });
   listen(client, `${base}/p/${id}`, (message) => {
     heard = Date.now();
-    if (message.type === 'view') { save({ host: false, id, code, name }); onHostSilent(false); onView(message.view); }
-    else if (message.type === 'error') onError(message.error);
+    if (message.type === 'view') {
+      if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing')) pending = null;
+      save({ host: false, id, code, name }); onHostSilent(false); onView(message.view);
+    }
+    else if (message.type === 'error') { pending = null; onError(message.error); }
     else if (message.type === 'refused') onRefused(message.error);
   });
   const hello = () => tell({ type: 'join', name });
   client.on('connect', hello);
   hello();
   const timer = setInterval(() => {
-    if (heard) tell({ type: 'ping' }); else hello();
+    if (!heard) hello(); else tell(pending || { type: 'ping' });
     if (Date.now() - (heard || startedAt) > STALE_MS) onHostSilent(true);
   }, PING_MS);
 
   return {
     id,
     code,
-    play: (turnNo, card, title) => tell({ type: 'play', turnNo, card, title }),
-    pass: (turnNo) => tell({ type: 'pass', turnNo }),
+    play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
+    pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
     close() { clearInterval(timer); client.end(true); },
   };
 }

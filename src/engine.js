@@ -6,7 +6,7 @@ export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
 
 export function createGame(code) {
-  return { code, phase: 'lobby', players: [], handSize: 7, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
+  return { code, phase: 'lobby', players: [], handSize: 7, reuse: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
 }
 
 const note = (game, text, kind = 'info') => {
@@ -34,16 +34,17 @@ export function shuffle(list, random = Math.random) {
   return out;
 }
 
-export function start(game, handSize = game.handSize, random = Math.random) {
+export function start(game, handSize = game.handSize, random = Math.random, reuse = false) {
   if (game.players.length < 2) return 'You need at least 2 players.';
   game.handSize = HAND_SIZES.includes(handSize) ? handSize : 7;
+  game.reuse = reuse === true;
   let deck = shuffle(CAST_IDS, random);
   // Open on a star, so the first turn is playable.
   const first = deck.find((id) => CAST[id].group !== 'support');
   deck = deck.filter((id) => id !== first);
   game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); });
   Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null });
-  note(game, `Cards dealt. ${game.players[game.turn].name} goes first.`);
+  note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.reuse ? ' Movies can be used again.' : ''}`);
   return null;
 }
 
@@ -95,7 +96,7 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   const middle = game.pile.at(-1);
   const movie = findMovie(title, [card, middle]);
   if (!movie) return `"${String(title).slice(0, 60)}" is not in our movie list. Try another film.`;
-  if (game.usedMovies.includes(movie.title)) return `${movie.title} was already used in this game.`;
+  if (!game.reuse && game.usedMovies.includes(movie.title)) return `${movie.title} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
     note(game, `${player.name} tried ${CAST[card].name} with ${movie.title}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
@@ -143,6 +144,7 @@ export function viewFor(game, id, online = () => true) {
     code: game.code,
     phase: game.phase,
     handSize: game.handSize,
+    reuse: game.reuse,
     me,
     turn: game.turn,
     turnNo: game.turnNo,

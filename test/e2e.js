@@ -11,6 +11,15 @@ import { MOVIES } from '../src/movies.js';
 execSync('npx vite build --outDir dist-e2e', { stdio: 'ignore', env: { ...process.env, VITE_BROKERS: 'ws://127.0.0.1:8883' } });
 
 const broker = await Aedes.createBroker();
+// Lose a guest's first move, as happens when the host's phone is asleep. The guest must send it again.
+let lost = 0;
+broker.authorizePublish = (client, packet, done) => {
+  if (!lost && packet.topic.endsWith('/host') && /"type":"(play|pass)"/.test(packet.payload.toString())) {
+    lost++;
+    packet.topic = 'lost';
+  }
+  done(null);
+};
 const ws = new WebSocketServer({ port: 8883 });
 ws.on('connection', (socket) => broker.handle(createWebSocketStream(socket)));
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
@@ -55,9 +64,19 @@ try {
   await host.waitForFunction(() => document.querySelectorAll('.players li').length === 3);
   await shot(host, 'lobby');
   await host.selectOption('#hand-size', '5');
+  await host.check('#reuse');
   await host.click('#start');
   for (const page of pages) await page.waitForSelector('.table');
   assert.equal(await host.locator('img').count(), 0, 'a name was treated as HTML');
+
+  // The host switches apps and comes back: the game reconnects.
+  const setVisibility = (state) => host.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await setVisibility('hidden');
+  await host.waitForTimeout(3500);
+  await setVisibility('visible');
 
   // A reload keeps the seat.
   await guests[0].reload();
@@ -110,6 +129,7 @@ try {
   }
   for (const page of pages) await page.waitForSelector('.over');
   await shot(host, 'winner');
+  assert.equal(lost, 1, 'no guest move was dropped, so resending was not tested');
   console.log(`finished in ${turns} turns: ${right} matches, ${wrong} wrong, ${passed} passes; ${await host.textContent('.winner')}`);
   await host.click('#again');
   for (const page of pages) await page.waitForSelector('.lobby');

@@ -21,6 +21,7 @@ let draft = '';
 let busy = false;
 let hostSilent = false;
 let handSize = 7;
+let reuse = false;
 
 // Text only ever goes in through textContent, so names from other players are safe.
 function h(tag, props = {}, ...children) {
@@ -56,8 +57,10 @@ function onView(next) {
   const changed = JSON.stringify(next) !== JSON.stringify(view);
   if (!changed) return;
   if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) { selected = null; draft = ''; busy = false; }
+  // Rebuilding the screen closes the iPhone keyboard, so leave it alone while someone is typing.
+  const typing = view && document.activeElement?.id === 'movie' && next.turnNo === view.turnNo && next.phase === view.phase;
   view = next;
-  render();
+  if (!typing) render();
 }
 const onError = (message) => { busy = false; toast(message); render(); };
 const onHostSilent = (silent) => { if (silent !== hostSilent) { hostSilent = silent; render(); } };
@@ -132,7 +135,7 @@ function home() {
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
         h('li', {}, 'No idea? Pass and draw. If a whole round misses, a new middle card turns up.'),
-        h('li', {}, 'Each movie works once per game. First empty hand wins.'),
+        h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`)))));
 }
 
@@ -162,7 +165,9 @@ function lobby() {
       ? h('div', { class: 'panel' },
         h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
           HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize }, String(n))))),
-        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize) },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
+          h('span', {}, 'Allow the same movie more than once')),
+        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize, reuse) },
           view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
         h('p', { class: 'hint' }, 'Keep this tab open: your phone runs the game.'))
       : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),

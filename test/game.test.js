@@ -106,3 +106,16 @@ test('views hide other hands and player ids', () => {
   assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'name', 'online']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
+
+test('the host can allow a movie to be used again', () => {
+  const game = room();
+  rig(game, 'mahesh', ['sam', 'pk']);
+  game.usedMovies = ['Dookudu'];
+  game.reuse = true;
+  assert.equal(engine.play(game, 'a', game.turnNo, 'sam', 'Dookudu'), null);
+  assert.equal(game.players[0].hand.length, 1);
+  engine.start(game, 7);
+  assert.equal(game.reuse, false);
+  engine.start(game, 7, Math.random, true);
+  assert.equal(engine.viewFor(game, 'a').reuse, true);
+});
