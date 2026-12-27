@@ -19,6 +19,7 @@ const rows = [
   ['gopi', 'Gopichand', 'గోపీచంద్', 'Macho Star', 'hero'],
   ['nithiin', 'Nithiin', 'నితిన్', 'Lead', 'hero'],
   ['varun', 'Varun Tej', 'వరుణ్ తేజ్', 'Mega Prince', 'hero'],
+  ['dulquer', 'Dulquer Salmaan', 'దుల్కర్ సల్మాన్', 'DQ', 'hero'],
   ['anushka', 'Anushka Shetty', 'అనుష్క శెట్టి', 'Lead', 'heroine'],
   ['sam', 'Samantha', 'సమంత', 'Lead', 'heroine'],
   ['kajal', 'Kajal Aggarwal', 'కాజల్ అగర్వాల్', 'Lead', 'heroine'],

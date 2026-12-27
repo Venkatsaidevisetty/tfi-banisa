@@ -204,11 +204,12 @@ def get_films():
 CURATED = json.load(open(os.path.join(ROOT, 'scripts/curated-titles.json')))
 FILMS = cached('films.json', get_films)
 TEXT = cached('pages.json', lambda: wiki_text(list(FILMS)))
+CHOSEN = LEAD_PAGES | set(CURATED)  # these may mention Telugu only further down
 FILM = {}  # by page title, so two links to one page count once
 for t, y in FILMS.items():
     p = TEXT[t]
     # The yearly lists sometimes link to an unrelated page, or to the original in another language.
-    if p and p['page'] not in FILM and ('Telugu' in p['text'][:6000] or p['page'] in LEAD_PAGES) \
+    if p and p['page'] not in FILM and ('Telugu' in p['text'][:6000] or p['page'] in CHOSEN) \
             and not re.search(r'TV series|film series|franchise', p['page']) \
             and not re.search(r"^'''.{0,400}\b(?:television|web|TV|streaming) series\b", p['text'], re.M):
         # A filmography (year 0) also lists films in other languages, including remakes of Telugu films.
