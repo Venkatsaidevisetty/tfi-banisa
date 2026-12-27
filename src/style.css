@@ -128,6 +128,13 @@ small{font:500 15px/1 var(--body)}
 .table>.history{padding-bottom:4px}
 @media(min-width:760px){.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 12px}.hand .card{width:clamp(96px,15vh,124px)}}
 
+/* Motion. The movements themselves are in motion.js. */
+.middle{position:relative;z-index:2}
+.middle .under{position:absolute;z-index:-1;top:0;left:0;right:0;margin-inline:auto}
+.petals{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.petals i{position:absolute;top:0;width:12px;height:16px;border-radius:80% 10% 80% 10%}
+button,summary{-webkit-tap-highlight-color:transparent}
+
 /* Winner */
 .over{--page:400px;justify-content:center;color:var(--ink);background:repeating-conic-gradient(from 0deg at 50% 38%,#ffc226 0 9deg,#ffae1f 0 18deg)}
 .winner{font-size:clamp(44px,12vw,80px);line-height:.95;color:var(--kumkum);overflow-wrap:anywhere;width:min(90vw,900px)}
