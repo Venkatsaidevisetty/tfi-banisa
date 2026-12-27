@@ -11,7 +11,9 @@ Play: https://subhash928.github.io/tfi-banisa/
 - Right: your card becomes the new middle card. Wrong: you draw a card.
 - No idea? Use your one hint per game, or pass and draw. If a whole round misses, a new middle card turns up.
 - Each movie works once per game. The first empty hand wins.
-- The host can set a time limit per turn (run out and you draw a card) and per game (the fewest cards wins).
+- Before dealing, the host can choose a preset, Custom or No limit for each timer.
+  - Time per turn (1–600 seconds). Run out of time and you draw a card.
+  - Game ends after (1–180 minutes). The fewest cards wins.
 
 ## How it works
 
