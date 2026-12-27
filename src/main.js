@@ -12,7 +12,7 @@ import { CAST, CAST_IDS } from './cast.js';
 import { castList } from './cast-list.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, titleWithYear } from './match.js';
-import { HAND_SIZES, TURN_SECONDS, GAME_MINUTES, maxHand, deckIds } from './engine.js';
+import { HAND_SIZES, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
 import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
@@ -26,8 +26,9 @@ let busy = false;
 let status = ''; // offline | silent (the host stopped answering) | nobody (no host ever answered)
 let form = null;
 let handSize = 5;
-let turnSeconds = 60;
-let gameMinutes = 20;
+// Keep custom drafts through lobby redraws, including when a friend joins.
+const turnTimer = { preset: 60, custom: '' };
+const gameTimer = { preset: 20, custom: '' };
 let deadlines = null; // when the turn and the game end, by this device's clock
 let reuse = false;
 let tamil = false;
@@ -234,8 +235,26 @@ async function share() {
 }
 
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
-const choice = (id, label, options, value, text, set) => h('label', {}, `${label} `,
-  h('select', { id, onchange: (e) => set(Number(e.target.value)) }, options.map((n) => h('option', { value: n, selected: n === value }, text(n)))));
+const timerValue = (timer) => timer.preset === 'custom' ? Number(timer.custom) : timer.preset;
+
+function timerChoice(id, label, unit, options, max, timer) {
+  const custom = timer.preset === 'custom';
+  const select = h('select', { id, onchange: (e) => {
+    const value = e.target.value;
+    timer.preset = value === 'custom' ? value : Number(value);
+    render();
+    if (value === 'custom') document.getElementById(`${id}-custom`).focus();
+  } },
+  options.map((n) => h('option', { value: n, selected: n === timer.preset }, n ? `${n} ${unit}` : 'No limit')),
+  h('option', { value: 'custom', selected: custom }, 'Custom'));
+  return [
+    h('label', {}, label, select),
+    custom && h('label', {}, `${unit} (1–${max})`, h('input', {
+      id: `${id}-custom`, type: 'number', inputmode: 'numeric', required: true, min: 1, max, step: 1,
+      value: timer.custom, oninput: (e) => { timer.custom = e.target.value; },
+    })),
+  ];
+}
 
 function lobby() {
   preloadPhotos();
@@ -252,16 +271,19 @@ function lobby() {
       p.name, p.wins > 0 && h('small', { class: 'wins' }, wins(p)), p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'),
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     amHost
-      ? h('div', { class: 'panel' },
+      ? h('form', { class: 'panel', onsubmit: (e) => {
+        e.preventDefault();
+        session.start({ handSize, reuse, tamil, turnSeconds: timerValue(turnTimer), gameMinutes: timerValue(gameTimer) });
+      } },
         h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
           HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
-        choice('turn-seconds', 'Time per turn', TURN_SECONDS, turnSeconds, (n) => (n ? `${n} seconds` : 'No limit'), (n) => { turnSeconds = n; }),
-        choice('game-minutes', 'Game ends after', GAME_MINUTES, gameMinutes, (n) => (n ? `${n} minutes` : 'No limit'), (n) => { gameMinutes = n; }),
+        timerChoice('turn-seconds', 'Time per turn', 'seconds', TURN_SECONDS, MAX_TURN_SECONDS, turnTimer),
+        timerChoice('game-minutes', 'Game ends after', 'minutes', GAME_MINUTES, MAX_GAME_MINUTES, gameTimer),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
           h('span', {}, 'Allow the same movie more than once')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; render(); } }),
           h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
-        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start({ handSize, reuse, tamil, turnSeconds, gameMinutes }) },
+        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, type: 'submit' },
           view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
         h('p', { class: 'hint' }, 'Keep this tab open: your phone runs the game.'))
       : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),

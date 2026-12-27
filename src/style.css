@@ -188,3 +188,4 @@ button,summary{-webkit-tap-highlight-color:transparent}
 }
 .lobby .panel label:not(.check){display:flex;align-items:center;justify-content:space-between;text-align:left}
 .lobby .panel select{min-width:150px}
+.lobby .panel input[type=number]{width:150px;margin-left:8px}
