@@ -14,6 +14,7 @@ Salaar: Part 1 – Ceasefire|2023|Salaar:_Part_1_–_Ceasefire|prabhas shruti ja
 Kalki 2898 AD|2024|Kalki_2898_AD|prabhas vd dulquer keerthy brahmi rajendra|Kalki;Kalki 2898
 Leo|2023|Leo_(2023_Indian_film)|trisha vijay|
 Pushpa 2: The Rule|2024|Pushpa_2:_The_Rule|bunny rashmika sreeleela sunil jagapathi raoramesh ajay|Pushpa 2;Pushpa: The Rule - Part 2
+Ramayana|2026|Ramayana_(2026_film)|kajal rakul saipallavi|Ramayana Part 1;Ramayanam Part 1;Ramayan;Ramayanam
 Jailer|2023|Jailer_(2023_Tamil_film)|tam sunil ramya rajini|
 Liger|2022|Liger_(film)|vd ali ramya|
 1: Nenokkadine|2014|1:_Nenokkadine|mahesh nassar posani sayaji sreddy|One Nenokkadine
@@ -70,6 +71,7 @@ Pokiri|2006|Pokiri|mahesh ileana brahmi prakash ali venumadhav nassar sayaji aja
 Ghajini|2005|Ghajini_(2005_film)|nayan suriya|Gajini
 Bharateeyudu 2|2024|Indian_2|rakul samuthirakani kamal|Indian 2;Bharatheeyudu 2
 Mahanati|2018|Mahanati|vd chay dulquer sam keerthy prakash tanikella mohanbabu rajendra naresh|
+O.M: Operation Mole|2026|O.M:_Operation_Mole|saipallavi sreeleela dhanush|OM;Operation Mole
 Athadu|2005|Athadu|mahesh trisha brahmi prakash kota tanikella sunil msn nassar sonu posani sayaji ajay|
 Ghazi|2017|Ghazi_(film)|rana nassar|
 Kabali|2016|Kabali|nassar rajini|
@@ -123,6 +125,7 @@ Aravinda Sametha Veera Raghava|2018|Aravinda_Sametha_Veera_Raghava|ntr pooja sun
 Bheemla Nayak|2022|Bheemla_Nayak|pk rana nithya brahmi tanikella sunil raoramesh muralis raghubabu samuthirakani|Bhimla Nayak
 Attarintiki Daredi|2013|Attarintiki_Daredi|pk sam brahmi kota ali msn raoramesh posani raghubabu mukesh sreddy pragathi|Atharintiki Daredi;Attharintiki Daaretu;Attharintiki Daaredhi;Atharintiki Daaredi;Attarintiki Daredi awards;Attarintiki Daredhi
 Dacoit: A Love Story|2026|Dacoit:_A_Love_Story|prakash sunil|Dacoit
+Anukoni Athidhi|2019|Athiran|saipallavi prakash|Athiran
 The Girlfriend|2025|The_Girlfriend_(2025_film)|rashmika raoramesh|
 Sarileru Neekevvaru|2020|Sarileru_Neekevvaru|mahesh tam rashmika prakash tanikella raoramesh muralis posani vk ajay subbaraju raghubabu rajendra jpr|
 Kaantha|2025|Kaantha|rana dulquer samuthirakani|Kantha
@@ -202,6 +205,7 @@ Leader|2010|Leader_(2010_film)|rana kota tanikella raoramesh subbaraju|
 Mathu Vadalara|2019|Mathu_Vadalara|vk ajay|
 I'm Game|2026|I'm_Game_(film)|dulquer jayasudha sreddy|
 Nagabandham: The Secret Treasure|2026|Nagabandham:_The_Secret_Treasure|jagapathi muralis|
+Hey Pillagada|2016|Kali_(2016_film)|dulquer saipallavi|Kali
 Hey Sinamika|2022|Hey_Sinamika|dulquer kajal|
 NGK|2019|NGK_(film)|rakul saipallavi suriya|
 Drushyam|2014|Drushyam|venky naresh|
