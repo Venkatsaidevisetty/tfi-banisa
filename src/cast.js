@@ -70,7 +70,8 @@ const rows = [
   ['pragathi', 'Pragathi', 'ప్రగతి', 'Character', 'support'],
   ['samuthirakani', 'Samuthirakani', 'సముద్రఖని', 'Character', 'support'],
 ];
-// Tamil stars, dealt only when the host turns them on. movies.js lists them only for lead roles.
+// Tamil stars, dealt only when the host turns them on. movies.js lists them only for lead roles,
+// including Tamil films released dubbed in Telugu.
 const tamilRows = [
   ['siddharth', 'Siddharth', 'సిద్ధార్థ్', 'Tamil star', 'hero'],
   ['prabhudeva', 'Prabhu Deva', 'ప్రభుదేవా', 'Tamil star', 'hero'],
@@ -79,6 +80,14 @@ const tamilRows = [
   ['karthi', 'Karthi', 'కార్తీ', 'Tamil star', 'hero'],
   ['dhanush', 'Dhanush', 'ధనుష్', 'Tamil star', 'hero'],
   ['kamal', 'Kamal Haasan', 'కమల్ హాసన్', 'Ulaganayagan', 'hero'],
+  ['rajini', 'Rajinikanth', 'రజినీకాంత్', 'Superstar', 'hero'],
+  ['suriya', 'Suriya', 'సూర్య', 'Tamil star', 'hero'],
+  ['vijay', 'Vijay', 'విజయ్', 'Thalapathy', 'hero'],
+  ['ajith', 'Ajith Kumar', 'అజిత్ కుమార్', 'Thala', 'hero'],
+  ['vikram', 'Vikram', 'విక్రమ్', 'Chiyaan', 'hero'],
+  ['sivak', 'Sivakarthikeyan', 'శివకార్తికేయన్', 'Tamil star', 'hero'],
+  ['vjs', 'Vijay Sethupathi', 'విజయ్ సేతుపతి', 'Makkal Selvan', 'hero'],
+  ['aish', 'Aishwarya Rai', 'ఐశ్వర్య రాయ్', 'Tamil star', 'heroine'],
 ];
 rows.push(...tamilRows);
 export const TAMIL_IDS = tamilRows.map((r) => r[0]);
