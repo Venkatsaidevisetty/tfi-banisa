@@ -181,6 +181,44 @@ try {
   await turn.waitForSelector('#play:not([disabled])');
   await turn.keyboard.type('Q');
   assert.equal(await turn.inputValue('#movie'), 'ZzfilmQ');
+
+  // A card picked while waiting is still picked when the turn comes.
+  const waiting = [host, ravi, other].find((p) => p !== turn && p !== host) || host;
+  await waiting.click('.hand .card >> nth=1');
+  const kept = await waiting.getAttribute('.hand .card.selected', 'data-id');
+  while (!(await waiting.locator('#pass').count())) {
+    for (const p of [host, ravi, other]) if (p !== waiting && await p.locator('#pass:not([disabled])').count()) await p.click('#pass');
+    await host.waitForTimeout(150);
+  }
+  assert.equal(await waiting.getAttribute('.hand .card.selected', 'data-id'), kept);
+
+  // Opening the host's game in a second tab moves it there, and the first tab stops.
+  const second = await host.context().newPage();
+  second.on('pageerror', (e) => errors.push(e.message));
+  await second.goto('http://127.0.0.1:8884/');
+  await second.click('text=Rejoin room');
+  await second.waitForSelector('.table');
+  await host.waitForSelector('text=now running in another tab');
+  await host.waitForSelector('.home');
+
+  // Codes that cannot exist are refused, and an empty room says so.
+  const lost2 = await open('http://127.0.0.1:8884/');
+  await lost2.fill('#name', 'Lost');
+  await lost2.fill('#code', 'OOOOO');
+  await lost2.click('text="Join"');
+  await lost2.waitForSelector('text=we never use');
+  await lost2.fill('#code', 'AZZZZ');
+  await lost2.click('text="Join"');
+  await lost2.waitForSelector('text=No answer from this room yet', { timeout: 15000 });
+
+  // Losing your own connection is not blamed on the host.
+  await other.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    dispatchEvent(new Event('offline'));
+  });
+  await other.waitForSelector('text=You are offline');
+  await other.evaluate(() => { delete navigator.onLine; dispatchEvent(new Event('online')); });
+  await other.waitForSelector('.banner', { state: 'detached' });
   assert.deepEqual(errors, []);
   console.log('PASS');
 } finally {

@@ -41,6 +41,9 @@ export function findMovie(input, cast = []) {
   return titles.size === 1 ? pick([...close]) : null;
 }
 
+// Films that share a title already carry the year in it.
+export const titleWithYear = (movie) => (/ \(\d{4}\)$/.test(movie.title) ? movie.title : `${movie.title} (${movie.year})`);
+
 export function suggestTitles(input, limit = 6) {
   const key = squash(input);
   if (key.length < 2) return [];

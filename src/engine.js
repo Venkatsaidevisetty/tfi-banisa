@@ -1,9 +1,12 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
 import { CAST, CAST_IDS } from './cast.js';
-import { findMovie } from './match.js';
+import { findMovie, titleWithYear } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
+
+// The largest hand everyone can be dealt in full, with one card left for the middle.
+export const maxHand = (players, cards = CAST_IDS.length) => HAND_SIZES.filter((n) => n * players < cards).at(-1);
 
 export function createGame(code) {
   return { code, phase: 'lobby', players: [], handSize: 7, reuse: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
@@ -58,7 +61,7 @@ export function shuffle(list, random = Math.random) {
 
 export function start(game, handSize = game.handSize, random = Math.random, reuse = false) {
   if (game.players.length < 2) return 'You need at least 2 players.';
-  game.handSize = HAND_SIZES.includes(handSize) ? handSize : 7;
+  game.handSize = Math.min(HAND_SIZES.includes(handSize) ? handSize : 7, maxHand(game.players.length));
   game.reuse = reuse === true;
   let deck = shuffle(CAST_IDS, random);
   // Open on a star, so the first turn is playable.
@@ -130,7 +133,7 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   game.pile.push(card);
   game.usedMovies.push(movie.title);
   game.misses = 0;
-  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${movie.title} (${movie.year}).`, 'good');
+  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${titleWithYear(movie)}.`, 'good');
   if (!player.hand.length) {
     game.phase = 'over';
     game.winner = player.name;
