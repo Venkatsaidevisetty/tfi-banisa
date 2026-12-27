@@ -92,10 +92,10 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   if (error) return error;
   const player = game.players[game.turn];
   if (!player.hand.includes(card)) return 'You do not hold that card.';
-  const movie = findMovie(title);
+  const middle = game.pile.at(-1);
+  const movie = findMovie(title, [card, middle]);
   if (!movie) return `"${String(title).slice(0, 60)}" is not in our movie list. Try another film.`;
   if (game.usedMovies.includes(movie.title)) return `${movie.title} was already used in this game.`;
-  const middle = game.pile.at(-1);
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
     note(game, `${player.name} tried ${CAST[card].name} with ${movie.title}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');

@@ -12,7 +12,7 @@ test('movie data is consistent', () => {
     for (const id of [...movie.cast, ...movie.vote]) assert.ok(CAST[id], `${movie.title}: ${id}`);
     assert.equal(new Set(movie.cast).size, movie.cast.length, `${movie.title} repeats a person`);
     assert.equal(findMovie(movie.title), movie, `${movie.title} does not find itself`);
-    for (const alias of movie.aliases) assert.equal(findMovie(alias), movie, alias);
+    for (const alias of movie.aliases) assert.equal(findMovie(alias, movie.cast), movie, alias);
     assert.ok(!names.has(movie.title), movie.title);
     names.add(movie.title);
   }
@@ -24,8 +24,10 @@ test('titles forgive one typo but never mix up sequels', () => {
   assert.equal(findMovie('  magadheera! ').title, 'Magadheera');
   assert.equal(findMovie('Pushpa 2').title, 'Pushpa 2: The Rule');
   assert.equal(findMovie('Pushpa').title, 'Pushpa: The Rise');
-  assert.equal(findMovie('F3'), null);
+  assert.equal(findMovie('Pushpa 3'), null);
   assert.equal(findMovie('some film nobody made'), null);
+  assert.equal(findMovie('Kushi', ['pk']).year, 2001);
+  assert.equal(findMovie('Kushi', ['vd', 'sam']).year, 2023);
 });
 
 function room() {

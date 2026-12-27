@@ -4,7 +4,10 @@ const squash = (s) => String(s).toLowerCase().replace(/&/g, 'and').replace(/[^a-
 
 const byName = new Map();
 MOVIES.forEach((movie) => {
-  [movie.title, ...movie.aliases].forEach((name) => byName.set(squash(name), movie));
+  [movie.title, ...movie.aliases].forEach((name) => {
+    const key = squash(name);
+    byName.set(key, [...(byName.get(key) || []), movie]);
+  });
 });
 
 // One typo (a wrong, missing, extra or swapped letter).
@@ -20,18 +23,22 @@ function oneEditApart(a, b) {
   return long.slice(i + 1) === short.slice(i);
 }
 
-export function findMovie(input) {
+// Some films share a title, such as Kushi (2001) and Kushi (2023). Pass the cast being
+// matched to get the film that has them; otherwise the more popular film is returned.
+export function findMovie(input, cast = []) {
+  const pick = (movies) => movies.find((m) => cast.every((c) => m.cast.includes(c))) || movies[0];
   const key = squash(input);
   if (!key) return null;
-  if (byName.has(key)) return byName.get(key);
+  if (byName.has(key)) return pick(byName.get(key));
   if (key.length < 6) return null;
   const digits = (s) => s.replace(/\D/g, '');
   const close = new Set();
-  for (const [name, movie] of byName) {
+  for (const [name, movies] of byName) {
     // Sequels differ only by a number, so numbers must match exactly.
-    if (digits(name) === digits(key) && oneEditApart(name, key)) close.add(movie);
+    if (digits(name) === digits(key) && oneEditApart(name, key)) movies.forEach((m) => close.add(m));
   }
-  return close.size === 1 ? [...close][0] : null;
+  const titles = new Set([...close].map((m) => m.title.replace(/ \(\d{4}\)$/, '')));
+  return titles.size === 1 ? pick([...close]) : null;
 }
 
 export function suggestTitles(input, limit = 6) {
