@@ -53,6 +53,22 @@ function picture() {
   return box;
 }
 
+// GitHub Pages lets browsers keep the page for a while. If a newer build is live, load it, but never mid-game.
+async function refreshIfOld() {
+  if (session) return;
+  try {
+    const { built } = await (await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+    if (!built || built === __BUILT__ || session || sessionStorage.getItem('tfi-banisa-refreshed') === built) return;
+    sessionStorage.setItem('tfi-banisa-refreshed', built);
+    const url = new URL(location.href);
+    url.searchParams.set('v', Date.parse(built));
+    location.replace(url);
+  } catch { /* offline, or running without a build */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshIfOld(); });
+
+const updated = () => new Date(__BUILT__).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
 const roomFromUrl = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const setUrl = (code) => history.replaceState(null, '', code ? `?room=${code}` : location.pathname);
 
@@ -173,7 +189,8 @@ function home() {
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
         h('li', {}, 'No idea? Pass and draw. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
-        h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`)))));
+        h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
+    h('p', { class: 'version' }, `Updated ${updated()}`)));
 }
 
 const inviteLink = () => `${location.origin}${location.pathname}?room=${view.code}`;
@@ -362,3 +379,4 @@ const invited = roomFromUrl();
 if (seat && (!invited || invited === (seat.game?.code || seat.code))) {
   if (seat.host) host(null, seat); else guest(seat.code, seat.name, seat.id);
 } else render();
+refreshIfOld();
