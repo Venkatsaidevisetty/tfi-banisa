@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { Aedes } from 'aedes';
 import { WebSocketServer, createWebSocketStream } from 'ws';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { MOVIES } from '../src/movies.js';
 import { CAST_IDS } from '../src/cast.js';
 
@@ -33,7 +33,10 @@ const web = createServer(async (req, res) => {
   } catch { res.writeHead(404).end(); }
 }).listen(8884);
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+// BROWSER=webkit runs the same game in Safari's engine.
+const browser = process.env.BROWSER === 'webkit'
+  ? await webkit.launch()
+  : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
 const errors = [];
 const open = async (url) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -51,6 +54,7 @@ try {
   const host = await open('http://127.0.0.1:8884/');
   await shot(host, 'home');
   await host.click('.cast-link');
+  await host.waitForSelector('.cast-entry');
   assert.equal(await host.locator('.cast-entry').count(), CAST_IDS.length);
   await host.click('.cast-entry[data-cast="mahesh"] summary');
   await shot(host, 'cast');
@@ -94,6 +98,7 @@ try {
   let wrong = 0;
   let passed = 0;
   let turns = 0;
+  let hinted = false;
   while (!(await host.locator('.over').count())) {
     assert.ok(++turns < 400, 'the game did not finish');
     let page;
@@ -110,6 +115,15 @@ try {
     for (const card of hand) {
       const movie = MOVIES.find((m) => !used.has(m.title) && m.cast.includes(card) && m.cast.includes(middle));
       if (movie) { move = { card, movie }; break; }
+    }
+    if (!hinted && page !== host) {
+      // The hint picks a card that works, or says that none does.
+      hinted = true;
+      await page.click('#hint');
+      await page.waitForSelector('.hint-text');
+      const picked = await page.locator('.hand .card.selected').getAttribute('data-id', { timeout: 500 }).catch(() => null);
+      assert.equal(Boolean(picked), Boolean(move), 'the hint is wrong about whether a card can be played');
+      if (picked) await page.click(`.hand .card[data-id="${picked}"]`);
     }
     const before = await page.textContent('.last');
     if (move) {
@@ -138,6 +152,7 @@ try {
   await shot(host, 'winner');
   assert.equal(lost, 1, 'no guest move was dropped, so resending was not tested');
   console.log(`finished in ${turns} turns: ${right} matches, ${wrong} wrong, ${passed} passes; ${await host.textContent('.winner')}`);
+  assert.equal(await host.locator('.over .players b', { hasText: '1 win' }).count(), 1);
   await host.click('#again');
   for (const page of pages) await page.waitForSelector('.lobby');
 

@@ -1,16 +1,18 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { MOVIES } from './movies.js';
-import { findMovie, titleWithYear } from './match.js';
+import { findMovie, otherFilm, titleWithYear } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
+export const TURN_SECONDS = [0, 30, 60, 90]; // 0 is no limit
+export const GAME_MINUTES = [0, 10, 20, 30];
 
 // The largest hand everyone can be dealt in full, with one card left for the middle.
 export const maxHand = (players, cards = deckIds(false).length) => HAND_SIZES.filter((n) => n * players < cards).at(-1);
 
 export function createGame(code) {
-  return { code, phase: 'lobby', players: [], handSize: 7, reuse: false, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
+  return { code, phase: 'lobby', players: [], handSize: 5, turnSeconds: 60, gameMinutes: 20, reuse: false, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
 }
 
 const note = (game, text, kind = 'info') => {
@@ -66,17 +68,20 @@ export const deckIds = (tamil) => (tamil ? CAST_IDS : CAST_IDS.filter((id) => !T
 // A card with only a few films makes a hard opening.
 const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => m.cast.includes(id)).length >= 12;
 
-export function start(game, handSize = game.handSize, random = Math.random, reuse = false, tamil = false) {
+export function start(game, handSize = game.handSize, random = Math.random, reuse = false, tamil = false, { turnSeconds = 0, gameMinutes = 0, now = Date.now() } = {}) {
   if (game.players.length < 2) return 'You need at least 2 players.';
   game.reuse = reuse === true;
   game.tamil = tamil === true;
-  game.handSize = Math.min(HAND_SIZES.includes(handSize) ? handSize : 7, maxHand(game.players.length, deckIds(game.tamil).length));
+  game.turnSeconds = TURN_SECONDS.includes(turnSeconds) ? turnSeconds : 0;
+  game.gameMinutes = GAME_MINUTES.includes(gameMinutes) ? gameMinutes : 0;
+  game.handSize = Math.min(HAND_SIZES.includes(handSize) ? handSize : 5, maxHand(game.players.length, deckIds(game.tamil).length));
   let deck = shuffle(deckIds(game.tamil), random);
   // Open on a star with plenty of films, so the first turn is playable.
   const first = deck.find(goodOpener);
   deck = deck.filter((id) => id !== first);
-  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); });
-  Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null });
+  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; });
+  Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null,
+    clockAt: now, turnEndsAt: now + game.turnSeconds * 1000, gameEndsAt: now + game.gameMinutes * 60000 });
   note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.tamil ? ' Tamil stars are in the deck.' : ''}${game.reuse ? ' Movies can be used again.' : ''}`);
   return null;
 }
@@ -97,6 +102,60 @@ function nextTurn(game) {
   if (!active(game).length) return;
   do game.turn = (game.turn + 1) % game.players.length; while (game.players[game.turn].left);
   game.turnNo++;
+  game.turnEndsAt = game.clockAt + (game.turnSeconds || 0) * 1000;
+}
+
+function win(game, winners) {
+  game.phase = 'over';
+  game.winner = winners.map((p) => p.name).join(' and ');
+  winners.forEach((p) => { p.wins = (p.wins || 0) + 1; });
+  note(game, `${game.winner} ${winners.length > 1 ? 'win' : 'wins'}!`, 'good');
+}
+
+// The host calls this about once a second. Returns whether the game changed.
+// Time stands still while the host's phone is asleep, or when nobody else is there.
+const FROZEN_MS = 5000;
+const GRACE_MS = 1500; // for a move that is still on its way
+export function tick(game, now = Date.now(), random = Math.random) {
+  if (game.phase !== 'playing' || game.clockAt == null) return false;
+  const gap = now - game.clockAt;
+  game.clockAt = now;
+  if (gap > FROZEN_MS || gap < 0 || active(game).length < 2) {
+    game.turnEndsAt += gap;
+    game.gameEndsAt += gap;
+    return gap > FROZEN_MS;
+  }
+  if (game.gameMinutes && now >= game.gameEndsAt) {
+    const fewest = Math.min(...active(game).map((p) => p.hand.length));
+    note(game, 'Time is up. The fewest cards wins.');
+    win(game, active(game).filter((p) => p.hand.length === fewest));
+    return true;
+  }
+  if (game.turnSeconds && now >= game.turnEndsAt + GRACE_MS) {
+    const player = game.players[game.turn];
+    note(game, `${player.name} ran out of time and drew a card.`, 'bad');
+    miss(game, player, random);
+    return true;
+  }
+  return false;
+}
+
+// Once per game, a player can ask which card to play. Only they see the answer.
+export function hint(game, id, turnNo) {
+  const error = turnError(game, id, turnNo);
+  if (error) return error;
+  const player = game.players[game.turn];
+  if (player.hint) return 'You have used your hint.';
+  const middle = game.pile.at(-1);
+  // Most popular film first, as in the movie list.
+  const movie = MOVIES.find((m) => m.cast.includes(middle) && (game.reuse || !game.usedMovies.includes(m.title))
+    && player.hand.some((c) => m.cast.includes(c)));
+  const card = movie && player.hand.find((c) => movie.cast.includes(c));
+  player.hint = { turnNo, card: card || null, text: movie
+    ? `Hint: play ${CAST[card].name}. The film is from ${movie.year} and starts with "${movie.title[0]}".`
+    : 'Hint: none of your cards can match this one. Pass and draw.' };
+  note(game, `${player.name} used a hint.`);
+  return null;
 }
 
 // A turn that sheds no card. A full round of them turns up a new middle card.
@@ -129,6 +188,8 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   if (!player.hand.includes(card)) return 'You do not hold that card.';
   const middle = game.pile.at(-1);
   const movie = findMovie(title, [card, middle]);
+  const other = movie ? null : otherFilm(title);
+  if (other) return `We know ${other}, but we do not have two cards from it. Try another film.`;
   if (!movie) return `"${String(title).slice(0, 60)}" is not in our movie list. Try another film.`;
   if (!game.reuse && game.usedMovies.includes(movie.title)) return `${movie.title} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
@@ -142,11 +203,8 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   game.usedMovies.push(movie.title);
   game.misses = 0;
   note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${titleWithYear(movie)}.`, 'good');
-  if (!player.hand.length) {
-    game.phase = 'over';
-    game.winner = player.name;
-    note(game, `${player.name} wins!`, 'good');
-  } else nextTurn(game);
+  if (!player.hand.length) win(game, [player]);
+  else nextTurn(game);
   return null;
 }
 
@@ -159,22 +217,25 @@ export function pass(game, id, turnNo, random = Math.random) {
   return null;
 }
 
-// Host only: move past someone who has dropped out.
-export function skip(game, turnNo) {
+// Host only: move past someone who is not playing. It costs them a card, like passing.
+export function skip(game, turnNo, random = Math.random) {
   if (game.phase !== 'playing' || turnNo !== game.turnNo) return;
-  note(game, `The host skipped ${game.players[game.turn].name}.`);
-  nextTurn(game);
+  const player = game.players[game.turn];
+  note(game, `The host skipped ${player.name}, who drew a card.`);
+  miss(game, player, random);
 }
 
 export function backToLobby(game) {
   Object.assign(game, { phase: 'lobby', deck: [], pile: [], usedMovies: [], log: [], winner: null, misses: 0 });
   game.players = active(game);
-  game.players.forEach((p) => { p.hand = []; });
+  game.players.forEach((p) => { p.hand = []; p.hint = null; });
 }
 
 // What one player may see: their own hand, and only card counts for the others.
 export function viewFor(game, id, online = () => true) {
   const me = game.players.findIndex((p) => p.id === id);
+  const myHint = game.players[me]?.hint;
+  const playing = game.phase === 'playing';
   return {
     code: game.code,
     phase: game.phase,
@@ -186,7 +247,13 @@ export function viewFor(game, id, online = () => true) {
     turnNo: game.turnNo,
     middle: game.pile.at(-1) ?? null,
     hand: me < 0 ? [] : game.players[me].hand,
-    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: i === 0 })),
+    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: i === 0, wins: p.wins || 0 })),
+    used: game.reuse ? [] : game.usedMovies,
+    hint: myHint?.turnNo === game.turnNo ? { card: myHint.card, text: myHint.text } : null,
+    canHint: playing && !myHint,
+    turnSeconds: game.turnSeconds || 0,
+    // Time left, not a time of day, because phone clocks differ.
+    clock: playing ? { turn: game.turnSeconds ? game.turnEndsAt - game.clockAt : null, game: game.gameMinutes ? game.gameEndsAt - game.clockAt : null } : null,
     log: game.log,
     winner: game.winner,
   };

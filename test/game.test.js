@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
-import { findMovie, titleWithYear } from '../src/match.js';
+import { findMovie, otherFilm, titleWithYear } from '../src/match.js';
 import * as engine from '../src/engine.js';
 
 test('movie data is consistent', () => {
@@ -103,7 +103,7 @@ test('views hide other hands and player ids', () => {
   engine.start(game);
   const view = engine.viewFor(game, 'b');
   assert.deepEqual(view.hand, game.players[1].hand);
-  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online']);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'wins']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
 
@@ -192,4 +192,81 @@ test('dubbed films answer to both their Telugu and original titles', () => {
 test('a title shows its year once', () => {
   assert.equal(titleWithYear(findMovie('Dookudu')), 'Dookudu (2011)');
   assert.equal(titleWithYear(findMovie('Kushi', ['pk'])), 'Kushi (2001)');
+});
+
+test('spellings, short names and Telugu script find the film', () => {
+  for (const [typed, title] of [
+    ['Sarileru Nikevvaru', 'Sarileru Neekevvaru'], ['Gita Govindam', 'Geetha Govindam'],
+    ['Sitamma Vakitlo Sirimalle Chettu', 'Seethamma Vakitlo Sirimalle Chettu'], ['Sankrantiki Vastunnam', 'Sankranthiki Vasthunam'],
+    ['Ega', 'Eega'], ['OG', 'They Call Him OG'], ['Devara', 'Devara: Part 1'],
+    ['\u0c2e\u0c17\u0c27\u0c40\u0c30', 'Magadheera'],
+  ]) assert.equal(findMovie(typed)?.title, title, typed);
+});
+
+test('a film with too few of our cards is named, and costs nothing', () => {
+  assert.equal(otherFilm('arjun reddy'), 'Arjun Reddy');
+  const game = room();
+  rig(game, 'mahesh', ['sam', 'pk']);
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Arjun Reddy'), /do not have two cards/);
+  assert.equal(game.players[0].hand.length, 2);
+});
+
+// Moves the clock on in steps of a second, as the host does.
+const wait = (game, seconds) => { for (let i = 0; i < seconds; i++) engine.tick(game, game.clockAt + 1000); };
+
+test('running out of time draws a card and ends the turn', () => {
+  const game = room();
+  engine.start(game, 5, Math.random, false, false, { turnSeconds: 30, now: 0 });
+  const slow = game.players[game.turn];
+  wait(game, 31);
+  assert.equal(slow.hand.length, 5);
+  wait(game, 1);
+  assert.equal(slow.hand.length, 6);
+  assert.notEqual(game.players[game.turn], slow);
+  assert.equal(engine.viewFor(game, 'a').clock.turn, 30000);
+});
+
+test('the clock stands still while the host is asleep or alone', () => {
+  const game = room();
+  engine.start(game, 5, Math.random, false, false, { turnSeconds: 30, gameMinutes: 10, now: 0 });
+  engine.tick(game, 3600000);
+  assert.equal(game.phase, 'playing');
+  assert.deepEqual(engine.viewFor(game, 'a').clock, { turn: 30000, game: 600000 });
+  engine.removePlayer(game, 'b');
+  wait(game, 700);
+  assert.equal(game.phase, 'playing');
+});
+
+test('when the game time is up, the fewest cards wins, and a tie is shared', () => {
+  const game = room();
+  const begin = () => engine.start(game, 5, Math.random, false, false, { gameMinutes: 10, now: 0 });
+  begin();
+  game.players[1].hand.pop();
+  wait(game, 600);
+  assert.equal(game.phase, 'over');
+  assert.equal(game.winner, 'Anu 2');
+  engine.backToLobby(game);
+  begin();
+  wait(game, 600);
+  assert.equal(game.winner, 'Anu and Anu 2');
+  assert.deepEqual(engine.viewFor(game, 'a').players.map((p) => p.wins), [1, 2]);
+});
+
+test('a hint names a card that works, once, and only to that player', () => {
+  const game = room();
+  rig(game, 'mahesh', ['pk', 'sam']);
+  assert.equal(engine.hint(game, 'a', game.turnNo), null);
+  const { hint, canHint } = engine.viewFor(game, 'a');
+  assert.ok(MOVIES.some((m) => m.cast.includes('mahesh') && m.cast.includes(hint.card)));
+  assert.equal(canHint, false);
+  assert.equal(engine.viewFor(game, 'b').hint, null);
+  assert.match(engine.hint(game, 'a', game.turnNo), /used your hint/);
+});
+
+test('skipping someone costs them a card, like passing', () => {
+  const game = room();
+  engine.start(game, 5);
+  const player = game.players[game.turn];
+  engine.skip(game, game.turnNo);
+  assert.equal(player.hand.length, 6);
 });

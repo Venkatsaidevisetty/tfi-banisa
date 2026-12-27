@@ -6,12 +6,13 @@ import './style.css';
 import homeArt from './home.svg?raw';
 import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
+import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
 import { castList } from './cast-list.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, titleWithYear } from './match.js';
-import { HAND_SIZES, maxHand, deckIds } from './engine.js';
+import { HAND_SIZES, TURN_SECONDS, GAME_MINUTES, maxHand, deckIds } from './engine.js';
 import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
@@ -24,7 +25,10 @@ let draft = '';
 let busy = false;
 let status = ''; // offline | silent (the host stopped answering) | nobody (no host ever answered)
 let form = null;
-let handSize = 7;
+let handSize = 5;
+let turnSeconds = 60;
+let gameMinutes = 20;
+let deadlines = null; // when the turn and the game end, by this device's clock
 let reuse = false;
 let tamil = false;
 
@@ -81,7 +85,10 @@ function resetMove() {
   form = null;
 }
 
-function onView(next) {
+function onView({ clock, ...next }) {
+  const ends = (left) => (left == null ? null : Date.now() + left);
+  deadlines = clock && { turn: ends(clock.turn), game: ends(clock.game) };
+  showClock();
   const changed = JSON.stringify(next) !== JSON.stringify(view);
   if (!changed) return;
   if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) {
@@ -90,6 +97,11 @@ function onView(next) {
     resetMove();
     selected = keep;
   }
+  if (next.hint && !view?.hint) {
+    busy = false;
+    if (next.hint.card) selected = next.hint.card;
+  }
+  signalTurn(next.phase === 'playing' && next.turn === next.me, view?.phase === 'playing' && view.turn === view.me && view.turnNo === next.turnNo);
   view = next;
   render();
 }
@@ -102,6 +114,7 @@ function onTaken() {
   resetMove();
   setUrl('');
   render();
+  signalTurn(false);
   toast('This room is now running in another tab.');
 }
 
@@ -113,6 +126,7 @@ function leave() {
   view = null;
   status = '';
   resetMove();
+  signalTurn(false);
   setUrl('');
   render();
 }
@@ -189,8 +203,9 @@ function home() {
         h('li', {}, 'Everyone gets a hand of TFI cast cards. One card sits in the middle.'),
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
-        h('li', {}, 'No idea? Pass and draw. If a whole round misses, a new middle card turns up.'),
+        h('li', {}, 'No idea? Use your one hint, or pass and draw. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats. First empty hand wins.'),
+        h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, the fewest cards wins.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
     h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
     photoCredits(),
@@ -218,6 +233,10 @@ async function share() {
   }
 }
 
+const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
+const choice = (id, label, options, value, text, set) => h('label', {}, `${label} `,
+  h('select', { id, onchange: (e) => set(Number(e.target.value)) }, options.map((n) => h('option', { value: n, selected: n === value }, text(n)))));
+
 function lobby() {
   preloadPhotos();
   const amHost = view.me === 0;
@@ -230,17 +249,19 @@ function lobby() {
       h('button', { class: 'primary', onclick: share }, 'Share invite link'),
       h('p', { class: 'invite-url' }, inviteLink())),
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: p.online ? '' : 'offline' },
-      p.name, p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'),
+      p.name, p.wins > 0 && h('small', { class: 'wins' }, wins(p)), p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'),
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     amHost
       ? h('div', { class: 'panel' },
         h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
           HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
+        choice('turn-seconds', 'Time per turn', TURN_SECONDS, turnSeconds, (n) => (n ? `${n} seconds` : 'No limit'), (n) => { turnSeconds = n; }),
+        choice('game-minutes', 'Game ends after', GAME_MINUTES, gameMinutes, (n) => (n ? `${n} minutes` : 'No limit'), (n) => { gameMinutes = n; }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
           h('span', {}, 'Allow the same movie more than once')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; render(); } }),
           h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
-        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start(handSize, reuse, tamil) },
+        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, onclick: () => session.start({ handSize, reuse, tamil, turnSeconds, gameMinutes }) },
           view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
         h('p', { class: 'hint' }, 'Keep this tab open: your phone runs the game.'))
       : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),
@@ -267,7 +288,7 @@ function buildMoveForm() {
   };
   const suggest = () => {
     list.replaceChildren(...suggestTitles(draft).map((m) => h('li', {},
-      h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, titleWithYear(m)))));
+      h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, `${titleWithYear(m)}${view.used.includes(m.title) ? ' · already used' : ''}`))));
   };
   input.addEventListener('input', () => { draft = input.value; suggest(); });
   const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play), list);
@@ -309,6 +330,22 @@ const handCards = new Map();
 const lastLine = h('p', { 'aria-live': 'polite' });
 const historyList = h('ul');
 const historyBox = h('details', { class: 'history' }, h('summary', {}, 'Earlier moves'), historyList);
+const usedTitle = h('summary');
+const usedList = h('ul');
+const usedBox = h('details', { class: 'history used' }, usedTitle, usedList);
+const turnClock = h('span', { class: 'turn-clock', role: 'timer' });
+const gameClock = h('p', { class: 'game-clock', role: 'timer' });
+
+const time = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function showClock() {
+  const left = (end) => (end ? end - Date.now() : null);
+  const turn = left(deadlines?.turn);
+  const game = left(deadlines?.game);
+  turnClock.textContent = turn == null ? '' : time(turn);
+  turnClock.classList.toggle('hurry', turn != null && turn < 10500);
+  gameClock.textContent = game == null ? '' : `Game ends in ${time(game)}`;
+}
+setInterval(showClock, 500);
 
 function hand() {
   for (const id of handCards.keys()) if (!view.hand.includes(id)) handCards.delete(id);
@@ -329,17 +366,23 @@ function table() {
   const picking = mine && selected;
   const alone = view.players.filter((p) => !p.left).length < 2;
   tableScreen.classList.toggle('picking', Boolean(picking));
+  tableScreen.classList.toggle('mine', mine);
   if (last) {
     lastLine.className = `last ${last.kind}`;
     if (lastLine.textContent !== last.text) lastLine.textContent = last.text;
   }
+  usedTitle.textContent = `Movies used (${view.used.length})`;
+  usedList.replaceChildren(...[...view.used].sort().map((title) => h('li', {}, title)));
   historyList.replaceChildren(...[...view.log].reverse().map((entry) => h('li', { class: entry.kind }, entry.text)));
   place(handArea,
     picking && moveForm(),
     h('div', { class: 'turn-row' },
       h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your turn' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
-      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, 'Pass and draw')),
-    amHost && !mine && h('div', { class: 'host-row' },
+      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, 'Pass and draw'),
+      mine && view.canHint && h('button', { type: 'button', id: 'hint', disabled: busy, onclick: () => act(() => session.hint(view.turnNo)) }, 'Hint'),
+      view.turnSeconds > 0 && turnClock),
+    mine && view.hint && h('p', { class: 'hint-text' }, view.hint.text),
+    amHost && !mine && (!view.turnSeconds || !current.online) && h('div', { class: 'host-row' },
       h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
     hand());
@@ -351,15 +394,18 @@ function table() {
     alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
     handArea,
+    deadlines?.game && gameClock,
     historyBox,
+    view.used.length > 0 && usedBox,
+    h('button', { class: 'link', id: 'sound', onclick: () => { setSound(!soundOn()); render(); } }, soundOn() ? 'Turn sound: on' : 'Turn sound: off'),
     h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
 }
 
 function over() {
   return h('section', { class: 'screen over' },
-    h('h2', { class: 'winner' }, `${view.winner} wins!`),
+    h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
     view.middle && createCard(CAST[view.middle]),
-    h('ul', { class: 'players' }, view.players.map((p) => h('li', {}, h('span', {}, p.name), h('b', {}, String(p.cards))))),
+    h('ul', { class: 'players' }, view.players.map((p) => h('li', {}, h('span', {}, p.name), h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p))))),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
     view.me === 0
       ? h('button', { class: 'primary', id: 'again', onclick: () => session.again() }, 'Play again')

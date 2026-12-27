@@ -171,3 +171,20 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .cast-info summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
 .cast-info ol{padding-left:22px;font-size:15px}
 .cast-link{color:inherit;justify-self:start;padding:8px 0;font-weight:700}
+
+/* Clocks, hint, scores, used movies */
+.turn-clock{min-width:3.2em;padding:6px 10px 2px;border-radius:10px;background:var(--maroon);font:800 20px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.turn-clock.hurry{background:var(--stock);color:var(--kumkum)}
+.game-clock{font-size:15px;font-variant-numeric:tabular-nums}
+.hint-text{max-width:42ch;padding:8px 14px;border-radius:10px;background:var(--maroon);font-weight:700}
+.wins{color:var(--turmeric);font-weight:700}
+.over .players li{gap:12px}
+.over .players small{margin-left:auto}
+/* A strong signal that it is your turn. */
+.table.mine .hand-area{box-shadow:inset 0 6px 0 var(--turmeric)}
+@media(prefers-reduced-motion:no-preference){
+  .table.mine .hand-area{animation:your-turn .9s ease-out}
+  @keyframes your-turn{0%,40%{background:#c98a00}100%{background:var(--kumkum)}}
+}
+.lobby .panel label:not(.check){display:flex;align-items:center;justify-content:space-between;text-align:left}
+.lobby .panel select{min-width:150px}
