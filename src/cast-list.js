@@ -16,7 +16,7 @@ const el = (tag, className, ...children) => {
 function entry(id) {
   const person = CAST[id];
   const films = MOVIES.filter((m) => m.cast.includes(id)).sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
-  const notes = [person.te, person.title, TAMIL_IDS.includes(id) && 'Tamil star', !hasPhoto(id) && 'no photo yet'];
+  const notes = [person.te, person.title, TAMIL_IDS.includes(id) && person.title !== 'Tamil star' && 'Tamil star', !hasPhoto(id) && 'no photo yet'];
   const list = el('details', '',
     el('summary', '', `${films.length} ${films.length === 1 ? 'film' : 'films'}`),
     el('ol', '', ...films.map((m) => el('li', '', /\(\d{4}\)$/.test(m.title) ? m.title : `${m.title} (${m.year})`))));
