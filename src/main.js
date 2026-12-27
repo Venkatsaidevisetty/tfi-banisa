@@ -5,6 +5,7 @@ import '@fontsource/hind-guntur/latin-700.css';
 import './style.css';
 import homeArt from './home.svg?raw';
 import { createCard } from './cards.js';
+import { animate, snapshot } from './motion.js';
 import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles } from './match.js';
@@ -309,6 +310,7 @@ function over() {
 }
 
 function render() {
+  const before = snapshot(app); // first, because table() reuses elements
   const focused = document.activeElement?.id;
   let screen;
   if (!view) screen = session
@@ -318,6 +320,7 @@ function render() {
   place(app,
     ...[hostSilent && h('p', { class: 'banner' }, 'The host is not answering. Ask them to keep the game tab open.'), screen].filter(Boolean));
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  animate(app, before, view);
 }
 
 // Reloading the tab puts you back in your seat.
