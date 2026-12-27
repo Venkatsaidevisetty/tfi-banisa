@@ -46,6 +46,7 @@ ALWAYS = {
 NEVER = {
     ('Mahanati', 'charan'),  # a child actor with the same name
     ('Baadshah (2013 film)', 'mahesh'),  # narrator
+    ('Indian 2', 'kajal'),  # seen only in a preview of the next film
 }
 
 
@@ -118,8 +119,9 @@ plain_title = lambda t: re.sub(r'\s*\([^()]*(?:film|series|soundtrack)[^()]*\)$'
 # ---- People ----
 ALL_CARDS = re.findall(r"\['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read())
 ORDER = {i: n for n, (i, _) in enumerate(ALL_CARDS)}
-# Tamil stars count only where they play the lead in a film made in Telugu (dubs do not count).
-# Those films are chosen by hand in tamil-leads.json, by Wikipedia page.
+# Tamil stars count only where they play the lead, in a film made in Telugu or released dubbed in it.
+# Those films are chosen by hand in tamil-leads.json, by Wikipedia page. Dubbed films carry their
+# Telugu title in curated-titles.json, with the original title as another spelling.
 LEADS = json.load(open(os.path.join(ROOT, 'scripts/tamil-leads.json')))
 LEAD_PAGES = {page for pages in LEADS.values() for page in pages}
 CARDS = [c for c in ALL_CARDS if c[0] not in LEADS]
@@ -202,11 +204,12 @@ def get_films():
 CURATED = json.load(open(os.path.join(ROOT, 'scripts/curated-titles.json')))
 FILMS = cached('films.json', get_films)
 TEXT = cached('pages.json', lambda: wiki_text(list(FILMS)))
+CHOSEN = LEAD_PAGES | set(CURATED)  # these may mention Telugu only further down
 FILM = {}  # by page title, so two links to one page count once
 for t, y in FILMS.items():
     p = TEXT[t]
     # The yearly lists sometimes link to an unrelated page, or to the original in another language.
-    if p and p['page'] not in FILM and 'Telugu' in p['text'][:6000] \
+    if p and p['page'] not in FILM and ('Telugu' in p['text'][:6000] or p['page'] in CHOSEN) \
             and not re.search(r'TV series|film series|franchise', p['page']) \
             and not re.search(r"^'''.{0,400}\b(?:television|web|TV|streaming) series\b", p['text'], re.M):
         # A filmography (year 0) also lists films in other languages, including remakes of Telugu films.
@@ -286,7 +289,7 @@ def read_cast(page, text):
         names = re.split(r',|\band\b|&|\x00|/', WIKILINK.sub('\x00', actor).replace("'''", '').replace("''", ''))
         maybe = {NAME[letters(n)] for n in names if letters(n) in NAME} - sure
         sure |= {i for i in maybe if i not in COMMON or i in OTHER[page] or i in linked(text)}
-        if ABSENT.search(DUBBED.sub('', line)):
+        if ABSENT.search(DUBBED.sub('', WIKILINK.sub(lambda w: w[2] or w[1], line))):
             sure = {i for i in sure if (page, i) in ALWAYS}
         cast |= sure
     return {i for i in cast if (page, i) not in NEVER}

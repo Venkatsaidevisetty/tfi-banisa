@@ -66,7 +66,7 @@ export function shuffle(list, random = Math.random) {
 export const deckIds = (tamil) => (tamil ? CAST_IDS : CAST_IDS.filter((id) => !TAMIL_IDS.includes(id)));
 
 // A card with only a few films makes a hard opening.
-const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => m.cast.includes(id)).length >= 5;
+const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => m.cast.includes(id)).length >= 12;
 
 export function start(game, handSize = game.handSize, random = Math.random, reuse = false, tamil = false, { turnSeconds = 0, gameMinutes = 0, now = Date.now() } = {}) {
   if (game.players.length < 2) return 'You need at least 2 players.';
