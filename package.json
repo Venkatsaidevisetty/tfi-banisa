@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/baloo-tammudu-2": "^6.0.1",
+    "@fontsource/hind-guntur": "^6.0.0",
     "@fontsource/ramabhadra": "^6.0.0",
     "mqtt": "^5.18.1"
   },
