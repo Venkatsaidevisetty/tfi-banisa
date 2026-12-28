@@ -12,7 +12,7 @@ import qrcode from 'qrcode-generator';
 import { emoteBar, emotesOn, onSend, seatEmotes, setEmotes, showEmote, suggestEmotes } from './emotes.js';
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
-import { CAST, CAST_IDS } from './cast.js';
+import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { castList, castClosed } from './cast-list.js';
 import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { MOVIES } from './movies.js';
@@ -227,12 +227,12 @@ function home() {
       h('ul', {},
         h('li', {}, 'Everyone gets a hand of TFI cast cards. One card sits in the middle.'),
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
-        h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
+        h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card. A full hand is 2 more than you were dealt, and then you draw no more.'),
         h('li', {}, 'No idea? Take a hint, or pass and draw. Every third hint you take adds a card to your hand. If a whole round misses, a new middle card turns up.'),
-        h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes.'),
+        h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes. If nobody at the table can match, a new middle card turns up instead.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
-        h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, places go to the fewest cards.'),
+        h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card, unless you were just given one. When the game time is up, places go to the fewest cards.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
     castLocked()
       ? h('p', { class: 'hint cast-closed' }, CLOSED)
@@ -359,7 +359,7 @@ function lobby() {
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; saveOptions(); } }),
           h('span', {}, 'Allow the same movie more than once')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; saveOptions(); render(); } }),
-          h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
+          h('span', {}, `Add ${TAMIL_IDS.length} Tamil stars with the most Telugu connections`)),
         h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
         h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
       : null,
@@ -456,7 +456,7 @@ function hand() {
 function hintButton(busy) {
   // Just after a third hint the button stays full until the next turn.
   const filled = view.hints % HINTS_PER_CARD || (view.canHint ? 0 : Math.min(view.hints, HINTS_PER_CARD));
-  const costs = view.canHint ? filled === HINTS_PER_CARD - 1 : filled === HINTS_PER_CARD;
+  const costs = view.canHint ? filled === HINTS_PER_CARD - 1 && !view.full : filled === HINTS_PER_CARD;
   return h('button', { type: 'button', id: 'hint', disabled: busy || !view.canHint,
     style: `--fill: ${Math.round((filled / HINTS_PER_CARD) * 100)}%`,
     'aria-label': `Hint. ${filled} of ${HINTS_PER_CARD} used. Every third hint adds a card.`,
@@ -485,7 +485,7 @@ function table() {
     picking && moveForm(),
     h('div', { class: 'turn-row' },
       h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your turn' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
-      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, view.drew ? 'Pass' : 'Pass and draw'),
+      mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, view.drew || view.full ? 'Pass' : 'Pass and draw'),
       mine && hintButton(busy),
       view.turnSeconds > 0 && turnClock),
     view.notice && h('p', { class: 'hint-text notice', role: 'status' }, view.notice),

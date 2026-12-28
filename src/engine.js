@@ -117,9 +117,17 @@ function refill(game, random) {
   game.pile = [top];
 }
 
+// A hand never grows more than this many cards past the deal, so that a weak game can still end.
+export const EXTRA_CARDS = 2;
+const isFull = (game, player) => player.hand.length >= game.handSize + EXTRA_CARDS;
+
+// Returns whether a card was drawn: not with a full hand, or when none are left.
 function draw(game, player, random) {
+  if (isFull(game, player)) return false;
   refill(game, random);
-  if (game.deck.length) player.hand.push(game.deck.shift());
+  if (!game.deck.length) return false;
+  player.hand.push(game.deck.shift());
+  return true;
 }
 
 function nextTurn(game) {
@@ -130,8 +138,7 @@ function nextTurn(game) {
 }
 
 // Whether any card in the hand shares a film, still open for use, with the middle card.
-export function canMatch(game, player) {
-  const middle = game.pile.at(-1);
+export function canMatch(game, player, middle = game.pile.at(-1)) {
   const used = new Set(game.reuse ? [] : game.usedMovies);
   return MOVIES.some((m) => m.cast.includes(middle) && !used.has(m.title) && player.hand.some((c) => m.cast.includes(c)));
 }
@@ -173,10 +180,29 @@ function countMiss(game, random) {
   }
 }
 
-function miss(game, player, random, drawCard = true) {
-  if (drawCard) draw(game, player, random);
+function miss(game, random) {
   countMiss(game, random);
   nextTurn(game);
+}
+
+// The card for passing, or for being out of time or skipped. Someone who was just given one gets no second.
+const drawForMiss = (game, player, random) => game.drewTurn !== game.turnNo && draw(game, player, random);
+
+// When nobody at the table can match the middle card, the next card that somebody can match takes its
+// place and nobody draws. Returns whether there was one.
+function swapMiddle(game, random) {
+  const old = game.pile.at(-1);
+  const find = () => game.deck.findIndex((card) => playing(game).some((p) => canMatch(game, p, card)));
+  let at = find();
+  if (at < 0 && game.pile.length > 1) {
+    game.deck.push(...shuffle(game.pile.splice(0, game.pile.length - 1), random));
+    at = find();
+  }
+  if (at < 0) return false;
+  game.pile.push(...game.deck.splice(at, 1));
+  game.misses = 0;
+  note(game, `Nobody could match ${CAST[old].name}. New middle card: ${CAST[game.pile.at(-1)].name}.`);
+  return true;
 }
 
 // At the start of a turn: a player with nothing that can match draws a card without being asked.
@@ -186,12 +212,12 @@ export function settle(game, random = Math.random) {
     const player = game.players[game.turn];
     player.notice = null;
     if (!game.autoDraw || playing(game).length < 2 || canMatch(game, player)) return;
+    const nobody = !playing(game).some((p) => canMatch(game, p));
+    if (nobody && swapMiddle(game, random)) continue;
     const middle = CAST[game.pile.at(-1)].name;
-    const held = player.hand.length;
-    draw(game, player, random);
-    const drew = player.hand.length > held;
-    // No card left to draw or to turn up, and nobody can move: whoever holds the fewest wins.
-    const stuck = !drew && !game.deck.length && game.pile.length < 2 && !playing(game).some((p) => canMatch(game, p));
+    // Nobody can move, no other middle card would help, and nobody can draw: whoever holds the fewest wins.
+    const stuck = nobody && (playing(game).every((p) => isFull(game, p)) || (!game.deck.length && game.pile.length < 2));
+    const drew = !stuck && draw(game, player, random);
     if (stuck || tries >= 500) {
       note(game, 'No more moves are possible. The fewest cards wins.');
       finish(game);
@@ -206,8 +232,11 @@ export function settle(game, random = Math.random) {
     if (drew) {
       player.notice = `None of your cards had a film with ${middle}. You drew one, it did not match either, and your turn passed.`;
       note(game, `${player.name} had no match, drew a card and missed the turn.`);
+    } else {
+      player.notice = `None of your cards had a film with ${middle}. ${isFull(game, player) ? 'Your hand is full' : 'No cards are left'}, so you drew nothing and your turn passed.`;
+      note(game, `${player.name} had no match and missed the turn.`);
     }
-    miss(game, player, random, false);
+    miss(game, random);
   }
 }
 
@@ -231,8 +260,8 @@ export function tick(game, now = Date.now(), random = Math.random) {
   }
   if (game.turnSeconds && now >= game.turnEndsAt + GRACE_MS) {
     const player = game.players[game.turn];
-    note(game, `${player.name} ran out of time and drew a card.`, 'bad');
-    miss(game, player, random);
+    note(game, `${player.name} ran out of time${drawForMiss(game, player, random) ? ' and drew a card' : ''}.`, 'bad');
+    miss(game, random);
     settle(game, random);
     return true;
   }
@@ -259,9 +288,7 @@ export function hint(game, id, turnNo, random = Math.random) {
     ? `Hint: play ${CAST[card].name}. The film starts with "${movie.title[0]}" and its name has ${words(shownTitle(movie))}.`
     : 'Hint: none of your cards can match this one. Pass and draw.' };
   player.hints = (player.hints || 0) + 1;
-  const held = player.hand.length;
-  if (player.hints % HINTS_PER_CARD === 0) draw(game, player, random);
-  if (player.hand.length > held) {
+  if (player.hints % HINTS_PER_CARD === 0 && draw(game, player, random)) {
     player.hint.text += ` That was your ${ordinal(player.hints)} hint, so you drew a card.`;
     note(game, `${player.name} used a ${ordinal(player.hints)} hint and drew a card.`);
   } else note(game, `${player.name} used a hint.`);
@@ -293,8 +320,8 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   if (!game.reuse && game.usedMovies.includes(movie.title)) return `${shownTitle(movie)} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
-    note(game, `${player.name} tried ${CAST[card].name} with ${film}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
-    miss(game, player, random);
+    note(game, `${player.name} tried ${CAST[card].name} with ${film}. Our cast list does not have ${absent.join(' or ')} in it.${draw(game, player, random) ? ' One card drawn.' : ''}`, 'bad');
+    miss(game, random);
     settle(game, random);
     return null;
   }
@@ -317,20 +344,18 @@ export function pass(game, id, turnNo, random = Math.random) {
   const error = turnError(game, id, turnNo);
   if (error) return error;
   const player = game.players[game.turn];
-  // Someone who has just been given a card does not draw a second one for passing.
-  const drawn = game.drewTurn === game.turnNo;
-  note(game, drawn ? `${player.name} passed.` : `${player.name} passed and drew a card.`);
-  miss(game, player, random, !drawn);
+  note(game, `${player.name} passed${drawForMiss(game, player, random) ? ' and drew a card' : ''}.`);
+  miss(game, random);
   settle(game, random);
   return null;
 }
 
-// Host only: move past someone who is not playing. It costs them a card, like passing.
+// Host only: move past someone who is not playing. It costs them what passing would.
 export function skip(game, turnNo, random = Math.random) {
   if (game.phase !== 'playing' || turnNo !== game.turnNo) return;
   const player = game.players[game.turn];
-  note(game, `The host skipped ${player.name}, who drew a card.`);
-  miss(game, player, random);
+  note(game, `The host skipped ${player.name}${drawForMiss(game, player, random) ? ', who drew a card' : ''}.`);
+  miss(game, random);
   settle(game, random);
 }
 
@@ -405,6 +430,7 @@ export function viewFor(game, id, online = () => true) {
     canHint: running && myHint?.turnNo !== game.turnNo,
     hints: game.players[me]?.hints || 0,
     drew: running && me === game.turn && game.drewTurn === game.turnNo,
+    full: me >= 0 && running && isFull(game, game.players[me]), // no more cards can be drawn
     notice: game.players[me]?.notice ?? null,
     turnSeconds: game.turnSeconds || 0,
     // Time left, not a time of day, because phone clocks differ.

@@ -93,8 +93,12 @@ const tamilRows = [
   ['aish', 'Aishwarya Rai', 'ఐశ్వర్య రాయ్', 'Tamil star', 'heroine'],
 ];
 rows.push(...tamilRows);
-export const TAMIL_IDS = tamilRows.map((r) => r[0]);
+// The other Tamil stars share films with too few of the regular cards, so they are not dealt. They stay
+// in the lists above, so that their films still know them.
+const DEALT_TAMIL = ['siddharth', 'prabhudeva', 'arjun', 'suriya', 'vishal', 'rajini', 'vijay', 'karthi'];
+export const TAMIL_IDS = tamilRows.map((r) => r[0]).filter((id) => DEALT_TAMIL.includes(id));
 export const CAST = Object.fromEntries(
   rows.map(([id, name, te, title, group]) => [id, { id, name, te, title, group }]),
 );
-export const CAST_IDS = rows.map((r) => r[0]);
+// Every card that can be dealt.
+export const CAST_IDS = rows.map((r) => r[0]).filter((id) => !tamilRows.some((r) => r[0] === id) || DEALT_TAMIL.includes(id));
