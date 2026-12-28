@@ -202,6 +202,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
   }
 
   function catchUp() {
+    if (!client.connected) return; // nobody draws cards while the host is offline
     const dealt = engine.readyTick(game);
     if (engine.tick(game) || dealt) broadcast();
   }
