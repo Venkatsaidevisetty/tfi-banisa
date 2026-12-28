@@ -2,6 +2,7 @@
 // The host's browser runs the game; guests send moves and receive their own view.
 import mqtt from 'mqtt';
 import * as engine from './engine.js';
+import { emoteGate, isEmote } from './emote-list.js';
 
 const BROKERS = (import.meta.env?.VITE_BROKERS
   || 'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt').split(',');
@@ -66,6 +67,13 @@ function connect(url) {
 
 const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: 1 });
 
+// Emotes are sent once and never kept for later: a late one is worse than none.
+function sendEmote(client, topic, message) {
+  if (!client.connected) return false;
+  client.publish(topic, JSON.stringify({ type: 'emote', ...message }), { qos: 0 });
+  return true;
+}
+
 function listen(client, topic, handler) {
   client.subscribe(topic, { qos: 1 });
   client.on('message', (_, payload) => {
@@ -111,7 +119,7 @@ function hangUp(client) {
   setTimeout(() => client.end(true), 3000);
 }
 
-export async function hostRoom({ name, saved, screen = false, onView, onError, onStatus, onTaken }) {
+export async function hostRoom({ name, saved, screen = false, onView, onEmote, onError, onStatus, onTaken }) {
   let client;
   let game = saved?.game;
   const id = saved?.id || newPlayerId();
@@ -142,6 +150,16 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
     if (game.screen) sendTo(id); // the big screen is not a player, but shows the table
     game.players.forEach((p) => sendTo(p.id));
   };
+
+  // Passed straight on to everyone else. The game is neither changed nor saved.
+  const mayEmote = emoteGate();
+  function emote(from, face) {
+    const index = game.players.findIndex((p) => p.id === from);
+    if (index < 0 || game.phase === 'lobby' || !isEmote(face) || !mayEmote(from)) return false;
+    game.players.forEach((p) => { if (p.id !== from && p.id !== id && !p.left) sendEmote(client, `${base}/p/${p.id}`, { from: index, emote: face }); });
+    onEmote(index, face);
+    return true;
+  }
 
   function apply(from, message) {
     // A move that was sent twice, or arrived after its turn ended, just gets the current state back.
@@ -175,6 +193,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
       else broadcast();
     } else if (!known) send(client, `${base}/p/${from}`, { type: 'refused', error: 'You are not in this game.' });
     else if (message.type === 'join' || message.type === 'ping') sendTo(from);
+    else if (message.type === 'emote') emote(from, message.emote);
     else apply(from, message);
   });
   client.on('connect', broadcast);
@@ -213,6 +232,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
+    emote: (face) => emote(id, face),
     skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
     again() { engine.backToLobby(game); broadcast(); },
     remove(name) {
@@ -231,7 +251,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
   };
 }
 
-export async function joinRoom({ code, name, id = newPlayerId(), onView, onError, onRefused, onStatus }) {
+export async function joinRoom({ code, name, id = newPlayerId(), onView, onEmote, onError, onRefused, onStatus }) {
   const client = await connect(brokerFor(code));
   const base = `${ROOT}/${code}`;
   let heard = 0;
@@ -251,6 +271,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
       } else if (pending && (message.view.turnNo !== pending.turnNo || message.view.phase !== 'playing' || (pending.type === 'hint' && !message.view.canHint))) pending = null;
       save({ host: false, id, code, name }); if (!offline) onStatus(''); onView(message.view);
     }
+    else if (message.type === 'emote') { if (isEmote(message.emote)) onEmote(message.from, message.emote); }
     else if (message.type === 'error') { pending = null; onError(message.error); }
     else if (message.type === 'refused') onRefused(message.error);
   });
@@ -274,6 +295,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onError
     play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
     hint: (turnNo) => { pending = { type: 'hint', turnNo }; tell(pending); },
+    emote: (face) => sendEmote(client, `${base}/host`, { id, emote: face }),
     close() {
       closed = true;
       unwatch();

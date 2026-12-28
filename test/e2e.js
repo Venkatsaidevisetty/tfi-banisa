@@ -299,11 +299,68 @@ try {
   assert.equal(await tv.locator('.hand .card, #pass, #hint').count(), 0);
   await tv.waitForTimeout(900);
   await shot(tv, 'screen-table');
+
+  // An emote reaches everyone's table over the sender's seat, whoever has the turn, and changes nothing else.
+  const near = (page) => page.evaluate(() => {
+    const at = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const [x, y] = at(document.querySelector('.emote'));
+    const away = (el) => { const [a, b] = at(el); return Math.hypot(a - x, b - y); };
+    return [...document.querySelectorAll('.tabletop [data-seat]')].sort((a, b) => away(a) - away(b))[0].dataset.seat;
+  });
+  const [asha, bala] = phones;
+  const lastBefore = await tv.textContent('.last');
+  for (const [i, page] of phones.entries()) {
+    await page.click('.emote-toggle');
+    await page.click('.emote-tray [data-send="mass"]');
+    for (const p of [tv, ...phones]) {
+      await p.waitForSelector('.emote[data-emote="mass"]');
+      assert.equal(await near(p), String(i), 'the emote is not at the seat of its sender');
+    }
+    if (!i) for (const [n, p] of [tv, ...phones].entries()) { await p.waitForTimeout(150); await shot(p, `emote-${n}`); }
+    // A second tap straight away does nothing.
+    await page.click('.emote-toggle');
+    await page.click('.emote-tray [data-send="flop"]');
+    await tv.waitForTimeout(300);
+    assert.equal(await tv.locator('.emote[data-emote="flop"]').count(), 0, 'emotes are not limited');
+    await tv.waitForFunction(() => !document.querySelector('.emote'));
+    await page.click('.last');
+  }
+  assert.equal(await tv.textContent('.last'), lastBefore);
+  assert.equal(await tv.locator('.emote-bar').count(), 0);
+  // While a movie is being typed on a phone, emotes leave the text and the cursor alone.
+  await tv.waitForTimeout(2100);
+  const typist = await asha.locator('#pass').count() ? asha : bala;
+  const friend = typist === asha ? bala : asha;
+  await typist.click('.hand .card');
+  await typist.keyboard.type('Zz');
+  await friend.click('.emote-toggle');
+  await friend.click('.emote-tray [data-send="ayyo"]');
+  await typist.waitForSelector('.emote.floating');
+  await typist.waitForTimeout(400);
+  await shot(typist, 'emote-typing');
+  await typist.click('.emote-toggle');
+  await shot(typist, 'emote-typing-tray');
+  await typist.click('.emote-tray [data-send="hint"]');
+  await typist.keyboard.type('Q');
+  assert.equal(await typist.inputValue('#movie'), 'ZzQ');
+  await typist.click('.hand .card.selected');
+  // Turned off, they are neither shown nor offered.
+  await asha.click('#emotes');
+  assert.equal(await asha.locator('.emote-bar, .emote').count(), 0);
+  await bala.waitForTimeout(2100);
+  await bala.click('.emote-toggle');
+  await bala.click('.emote-tray [data-send="comedy"]');
+  await tv.waitForSelector('.emote[data-emote="comedy"]');
+  assert.equal(await asha.locator('.emote').count(), 0);
+  await asha.click('#emotes');
+
   let mover;
   for (const p of phones) if (await p.locator('#pass').count()) mover = p;
   const beforePass = await tv.textContent('.last');
   await mover.click('#pass');
   await tv.waitForFunction((was) => document.querySelector('.last').textContent !== was, beforePass);
+  await phones.find((p) => p !== mover).waitForSelector('.emote-quick .emote-pick'); // easy to react to
+  await shot(phones.find((p) => p !== mover), 'emote-quick');
   await tv.reload();
   await tv.waitForSelector('.table.board .middle .card');
 
