@@ -381,6 +381,10 @@ scenarios['two people act at the same moment'] = async () => {
   await allReady(players);
   for (let i = 0; i < 6; i++) {
     const page = await onTurn(players);
+    if (page !== host) {
+      await edit(host, (game) => { game.turnStartedAt -= 60000; }); // long enough into the turn
+      await host.waitForSelector('#skip');
+    }
     const before = await state(host);
     // Two fast taps, and the host skipping that player at the same time.
     const taps = [page.evaluate(() => { const b = document.getElementById('pass'); b?.click(); b?.click(); document.getElementById('pass')?.click(); })];
@@ -467,6 +471,55 @@ scenarios['host phone locks for 20 seconds and wakes'] = async () => {
   assert.equal((await state(host)).turnNo, before.turnNo);
   await (await onTurn([host, ravi])).click('#pass');
   await until(async () => (await state(host)).turnNo > before.turnNo, 'the game to go on');
+};
+
+scenarios['leaving a running game does not open the cast list'] = async () => {
+  const { host, guests: [ravi, sita], code } = await room(['Host', 'Ravi', 'Sita']);
+  await allReady([host, ravi, sita]);
+  const open = await tab(ravi, `${SITE}#cast`);
+  await ravi.click('#leave');
+  await ravi.waitForSelector('.cast-closed');
+  await open.waitForSelector('text=closed until your game ends');
+  // The same when the goodbye never gets out.
+  await join(await ravi.goto(invite(code)).then(() => ravi), code, 'Ravi');
+  await ravi.waitForSelector('.table');
+  cut(ravi.device);
+  await ravi.click('#leave');
+  await ravi.waitForSelector('.cast-closed');
+  mend(ravi.device);
+  // It opens for everyone once the host ends the game.
+  await host.click('#leave');
+  await sita.waitForSelector('.home');
+  assert.equal(await sita.locator('.cast-closed').count(), 0);
+};
+
+scenarios['a host who leaves is really gone'] = async () => {
+  const { host, guests } = await room(['Host', 'Ravi', 'Sita']);
+  await allReady([host, ...guests]);
+  await host.click('#leave');
+  for (const p of guests) await p.waitForSelector('.home');
+  await pause(1000);
+  assert.equal(await host.locator('.home').count(), 1);
+  assert.equal(await host.evaluate(() => localStorage.getItem('tfi-banisa-seat')), null);
+};
+
+scenarios['a host cannot skip people by reloading'] = async () => {
+  const { host, guests } = await room(['Host', 'Ravi', 'Sita']);
+  await allReady([host, ...guests]);
+  if (await onTurn([host, ...guests]) === host) await host.click('#pass');
+  await until(async () => (await onTurn([host, ...guests])) !== host, 'a guest to have the turn');
+  await host.reload();
+  await host.waitForSelector('.table');
+  assert.equal(await host.locator('#skip, .players .offline').count(), 0);
+};
+
+scenarios['players see the settings they will be dealt'] = async () => {
+  const { host, guests: [ravi] } = await room(['Host', 'Ravi']);
+  await ravi.click('#ready');
+  await host.waitForSelector('text=1 of 2 ready');
+  await host.selectOption('#turn-seconds', '30');
+  await ravi.waitForSelector('.settings-line:has-text("30 seconds a turn")');
+  await ravi.waitForSelector('text=Host changed the settings.');
 };
 
 let failed = 0;

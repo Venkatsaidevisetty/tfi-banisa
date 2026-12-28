@@ -14,7 +14,7 @@ import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './limits.js';
-import { warmUp, hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
+import { ROOM_CLOSED, warmUp, hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -150,11 +150,13 @@ function onTaken() {
   toast('This room is now running in another tab.');
 }
 
-function leave() {
+// The seat in a running game can be taken again, so leaving one does not open the cast list. The lock runs
+// out by itself if the player never returns.
+function leave({ ended = false } = {}) {
   news.length = 0;
   // Before the first answer there is no view, but the seat may be one this browser already had.
   if (session && (view ? !isHost() : savedSeat(localStorage)?.id === session.id)) rememberLeft(session.code, session.id);
-  if (session) markGame(session.code, false);
+  if (session && (ended || !view || view.phase !== 'playing' || isHost())) markGame(session.code, false);
   session?.close();
   forgetSeat();
   session = null;
@@ -174,7 +176,7 @@ function onRefused(message) {
     guest(past.code, past.name, past.id);
     return;
   }
-  leave();
+  leave({ ended: message === ROOM_CLOSED });
   toast(message);
 }
 
@@ -337,7 +339,16 @@ function readyLine() {
   const text = view.dealing ? 'Everyone is ready. Dealing…'
     : seated.length < 2 ? 'Waiting for at least 2 players…'
       : `${count} of ${seated.length} ready. The cards are dealt when everyone is.`;
-  return h('p', { class: 'hint ready-line', role: 'status' }, text);
+  const changed = view.optionsBy && !count && `${view.optionsBy} changed the settings.`;
+  return h('p', { class: 'hint ready-line', role: 'status' }, [changed, text].filter(Boolean).join(' '));
+}
+
+// For players who cannot change the settings, so that nobody is dealt into a game they did not expect.
+function settingsLine() {
+  if (canSet()) return null;
+  const o = shownOptions(); // loadOptions keeps these as the host set them
+  return h('p', { class: 'hint settings-line' }, [`${o.handSize} cards each`, o.turnSeconds ? `${o.turnSeconds} seconds a turn` : 'no turn limit',
+    o.gameMinutes ? `${o.gameMinutes} minute game` : 'no game limit', o.reuse && 'movies can repeat', o.tamil && 'with Tamil stars'].filter(Boolean).join(', '));
 }
 
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
@@ -406,6 +417,7 @@ function lobby() {
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     view.me >= 0 && readyButton("I'm ready"),
     readyLine(),
+    settingsLine(),
     canSet()
       ? h('form', { class: 'panel', onsubmit: (e) => {
         e.preventDefault();
@@ -415,7 +427,7 @@ function lobby() {
         amHost && h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
         amHost && h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
       : null,
-    h('button', { class: 'link', onclick: leave }, 'Leave room'));
+    h('button', { class: 'link', onclick: () => leave() }, 'Leave room'));
 }
 
 // The movie box lives through redraws, so typing, the cursor and the iPhone keyboard are never disturbed.
@@ -548,8 +560,8 @@ function table() {
     view.notice && h('p', { class: 'hint-text notice', role: 'status' }, view.notice),
     view.players[view.me]?.place && h('p', { class: 'hint-text' }, `You finished ${ordinal(view.players[view.me].place)}. The others are playing for the remaining places.`),
     mine && view.hint && h('p', { class: 'hint-text' }, view.hint.text),
-    amHost && !mine && (!view.turnSeconds || !current.online) && h('div', { class: 'host-row' },
-      h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
+    amHost && !mine && (view.canSkip || !current.online) && h('div', { class: 'host-row' },
+      view.canSkip && h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
     !board && hand());
   return place(tableScreen,
@@ -566,7 +578,7 @@ function table() {
       h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
       emoteBar(view)),
     last && lastLine,
-    alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
+    alone && h('p', { class: 'hint' }, `Everyone else has left.${amHost ? ' They can come back with the same link.' : ''}${view.forfeit ? ' If nobody is back within 2 minutes, the game ends and the last player here wins.' : ''}`),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
     handArea,
     deadlines?.game && gameClock,
@@ -574,7 +586,7 @@ function table() {
     view.used.length > 0 && usedBox,
     h('button', { class: 'link', id: 'sound', onclick: () => { setSound(!soundOn()); render(); } }, soundOn() ? 'Turn sound: on' : 'Turn sound: off'),
     h('button', { class: 'link', id: 'emotes', onclick: () => { setEmotes(!emotesOn()); render(); } }, emotesOn() ? 'Reactions: on' : 'Reactions: off'),
-    h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
+    h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link, but each turn you miss adds a card.')) leave(); } }, 'Leave game'));
 }
 
 const CROWN = '<svg viewBox="0 0 48 34"><path d="M4 30L1 8L14 17L24 2L34 17L47 8L44 30Z"/></svg>';
@@ -618,9 +630,10 @@ function over() {
     emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
+    settingsLine(),
     canSet() && settingsBox(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
-    h('button', { class: 'link', onclick: leave }, 'Leave room'),
+    h('button', { class: 'link', onclick: () => leave() }, 'Leave room'),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
 }
 
@@ -644,7 +657,7 @@ function render() {
   const focused = document.activeElement?.id;
   let screen;
   if (!view) screen = session
-    ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
+    ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: () => leave() }, 'Cancel'))
     : location.hash === '#cast' ? cast() : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
@@ -657,6 +670,9 @@ function render() {
 
 // Another tab started or finished a game.
 window.addEventListener('storage', (e) => { if (e.key === LOCK_KEY && !session && !view && !document.activeElement?.matches('input')) render(); });
+
+// The Back button can bring back an open cast list from before the game.
+window.addEventListener('pageshow', (e) => { if (e.persisted && !session && !view) render(); });
 
 window.addEventListener('hashchange', () => { if (!session && !view) { render(); window.scrollTo(0, 0); } });
 

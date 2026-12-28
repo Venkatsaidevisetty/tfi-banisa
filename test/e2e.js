@@ -224,13 +224,14 @@ try {
   await host.waitForSelector('text=Ravi (left)');
   await join(ravi);
   await ravi.waitForSelector('.table');
-  assert.equal(await cards(), dealt);
+  const handBack = await cards(); // and a card more, if they left during their turn
+  assert.ok(handBack.startsWith(dealt));
   await host.waitForFunction(() => !document.body.textContent.includes('(left)'));
   // The same after closing the tab without leaving.
   await ravi.evaluate(() => sessionStorage.clear());
   await join(ravi);
   await ravi.waitForSelector('.table');
-  assert.equal(await cards(), dealt);
+  assert.equal(await cards(), handBack);
 
   // An unknown title keeps the text and the cursor in place.
   let turn;

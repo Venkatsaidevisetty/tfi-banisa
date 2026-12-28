@@ -143,6 +143,8 @@ function hangUp(client) {
   setTimeout(() => client.end(true), 3000);
 }
 
+export const ROOM_CLOSED = 'The host closed the room.';
+
 export async function hostRoom({ name, saved, screen = false, onView, onEmote, onError, onStatus, onTaken }) {
   const engine = await loadEngine();
   let client;
@@ -170,7 +172,12 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     if (pid === id) onView(engine.viewFor(game, pid, online));
     else send(client, `${base}/p/${pid}`, { type: 'view', view: engine.viewFor(game, pid, online) });
   };
+  let closed = false;
+  // A host who was away has not heard the others. That does not make the others away.
+  const hearAll = () => game.players.forEach((p) => { if (!p.left) seen.set(p.id, Date.now()); });
+  if (saved) hearAll();
   const broadcast = () => {
+    if (closed) return; // guests saying goodbye must not bring the room back
     save({ host: true, id, game });
     // The others first: drawing this device's own screen takes longer than sending.
     game.players.forEach((p) => { if (p.id !== id) sendTo(p.id); });
@@ -197,7 +204,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'hint') error = engine.hint(game, from, message.turnNo);
     else if (message.type === 'ready') { engine.setReady(game, from, message.on); engine.readyTick(game); }
     // With a screen as host nobody sits at it, so any player sets up the game.
-    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options); }
+    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options, from); }
     else return;
     if (error) {
       if (from === id) onError(error);
@@ -212,6 +219,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
   }
 
   listen(client, `${base}/host`, (message) => {
+    if (closed) return;
     const from = message.id;
     if (typeof from !== 'string' || !/^[A-Z0-9]{20}$/.test(from) || from === id) return;
     seen.set(from, Date.now());
@@ -231,7 +239,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'emote') emote(from, message.emote);
     else apply(from, message);
   });
-  client.on('connect', broadcast);
+  client.on('connect', () => { hearAll(); broadcast(); });
   engine.tick(game); // a reload stops the clock for as long as it took
   const stopPings = every(PING_MS, broadcast);
   const stopClock = every(1000, catchUp);
@@ -265,19 +273,26 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
     emote: (face) => emote(id, face),
-    skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
+    skip(turnNo) {
+      if (!client.connected) return onError('You are offline, so you cannot skip anyone.');
+      const player = game.players[game.turn];
+      if (player) engine.skip(game, turnNo, Math.random, player.left || !online(player.id));
+      broadcast();
+    },
     again() { engine.backToLobby(game); broadcast(); },
     remove(name) {
       const player = game.players.find((p) => p.name === name);
       if (!player || player.id === id) return;
-      engine.removePlayer(game, player.id);
+      if (!client.connected) return onError('You are offline, so you cannot remove anyone.');
+      engine.removePlayer(game, player.id, Math.random, true);
       send(client, `${base}/p/${player.id}`, { type: 'refused', error: 'The host removed you from the game.' });
       broadcast();
     },
     close() {
+      closed = true;
       stop();
       game.players.filter((p) => p.id !== id)
-        .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: 'The host closed the room.' }));
+        .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: ROOM_CLOSED }));
       hangUp(client);
     },
   };

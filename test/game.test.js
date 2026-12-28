@@ -129,7 +129,7 @@ test('leaving the lobby frees the seat', () => {
   assert.equal(game.players.length, 2);
 });
 
-test('leaving mid-game passes over the player, who can come back to the same hand', () => {
+test('leaving mid-game passes over the player, who can come back to their hand and the turns they missed', () => {
   const game = room();
   engine.addPlayer(game, 'c', 'Chitra');
   engine.start(game);
@@ -147,7 +147,9 @@ test('leaving mid-game passes over the player, who can come back to the same han
   assert.equal(game.pile.length, pile + 1, 'a round of misses still counts the empty seat');
   assert.equal(engine.viewFor(game, 'a').players[1].left, true);
   engine.returnPlayer(game, 'b');
-  assert.deepEqual(game.players[1].hand, hand);
+  // One card for the turn they left on, one for the turn they missed.
+  assert.deepEqual(game.players[1].hand.slice(0, 5), hand);
+  assert.equal(game.players[1].hand.length, 7);
   engine.pass(game, 'c', game.turnNo);
   engine.pass(game, 'a', game.turnNo);
   assert.equal(game.turn, 1);
@@ -266,7 +268,7 @@ test('the clock stands still while the host is asleep or alone', () => {
   engine.tick(game, 3600000);
   assert.equal(game.phase, 'playing');
   assert.deepEqual(engine.viewFor(game, 'a').clock, { turn: 30000, game: 600000 });
-  engine.removePlayer(game, 'b');
+  engine.removePlayer(game, 'b', Math.random, true);
   wait(game, 700);
   assert.equal(game.phase, 'playing');
 });
