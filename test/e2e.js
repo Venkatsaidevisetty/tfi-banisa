@@ -269,7 +269,7 @@ try {
   const tv = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
   tv.on('pageerror', (e) => errors.push(e.message));
   // As in a background tab, the screen's own timers hardly run.
-  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, ms === 1000 || ms === 5000 ? 60000 : ms); });
+  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, !window.shown && (ms === 1000 || ms === 5000) ? 60000 : ms); });
   await tv.goto('http://127.0.0.1:8884/');
   await tv.click('#big-screen');
   await tv.waitForSelector('.lobby.board .qr svg');
@@ -383,6 +383,7 @@ try {
   // The clock on a phone runs down and stays down, also through the screen sleeping and reconnecting mid-turn.
   const left = async () => { const [m, s] = (await phones[0].textContent('.turn-clock')).split(':').map(Number); return m * 60 + s; };
   const screenIs = (state) => tv.evaluate((value) => {
+    window.shown = value === 'visible'; // and then timers run normally again, such as the one that reconnects
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
     document.dispatchEvent(new Event('visibilitychange'));
   }, state);

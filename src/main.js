@@ -257,6 +257,7 @@ function home() {
         h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes. If nobody at the table can match, a new middle card turns up instead.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
+        h('li', {}, 'Leave and you can come back to your hand, with a card added for each turn you missed. If only one player is left for 2 minutes, they win.'),
         h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card, unless you were just given one. When the game time is up, places go to the fewest cards.'),
         h('li', {}, `The game checks against ${__FILMS__} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
     castLocked()
