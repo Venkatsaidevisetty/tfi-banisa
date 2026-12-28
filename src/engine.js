@@ -2,6 +2,7 @@
 import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
 import { findMovie, otherFilm, isUnclear, wasCorrected, shownTitle } from './match.js';
+import { writeHint } from './hints.js';
 import { HAND_SIZES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, HINTS_PER_CARD, PLACES, maxHand, deckIds, ordinal } from './limits.js';
 
 export * from './limits.js';
@@ -345,11 +346,6 @@ export function tick(game, now = Date.now(), random = Math.random) {
   return false;
 }
 
-const words = (title) => {
-  const n = title.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
-  return `${n} ${n === 1 ? 'word' : 'words'}`;
-};
-
 // Once each turn, a player can ask which card to play. Only they see the answer.
 export function hint(game, id, turnNo, random = Math.random) {
   const error = turnError(game, id, turnNo);
@@ -361,12 +357,13 @@ export function hint(game, id, turnNo, random = Math.random) {
   const movie = MOVIES.find((m) => m.cast.includes(middle) && (game.reuse || !game.usedMovies.includes(m.title))
     && player.hand.some((c) => m.cast.includes(c)));
   const card = movie && player.hand.find((c) => movie.cast.includes(c));
-  player.hint = { turnNo, card: card || null, text: movie
-    ? `Hint: play ${CAST[card].name}. The film starts with "${movie.title[0]}" and its name has ${words(shownTitle(movie))}.`
-    : 'Hint: none of your cards can match this one. Pass and draw.' };
+  const written = movie && writeHint(movie, card, middle, player.hintKinds, random);
+  // Kept from game to game, so that the next hint is of another kind.
+  if (written) player.hintKinds = [...(player.hintKinds || []).filter((kind) => kind !== written.kind), written.kind];
+  player.hint = { turnNo, card: card || null, text: written?.text || 'None of your cards can match this one. Pass and draw.' };
   player.hints = (player.hints || 0) + 1;
   if (player.hints % HINTS_PER_CARD === 0 && draw(game, player, random)) {
-    player.hint.text += ` That was your ${ordinal(player.hints)} hint, so you drew a card.`;
+    player.hint.text += `${/[.?…]$/.test(player.hint.text) ? '' : '.'} That was your ${ordinal(player.hints)} hint, so you drew a card.`;
     note(game, `${player.name} used a ${ordinal(player.hints)} hint and drew a card.`);
   } else note(game, `${player.name} used a hint.`);
   return null;
