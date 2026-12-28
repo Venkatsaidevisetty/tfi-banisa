@@ -11,7 +11,8 @@ import qrcode from 'qrcode-generator';
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
-import { castList } from './cast-list.js';
+import { castList, castClosed } from './cast-list.js';
+import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { MOVIES } from './movies.js';
 import { suggestTitles, shownTitle } from './match.js';
 import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
@@ -92,6 +93,7 @@ function onView({ clock, ...next }) {
   const ends = (left) => (left == null ? null : Date.now() + left);
   deadlines = clock && { turn: ends(clock.turn), game: ends(clock.game) };
   showClock();
+  markGame(next.code, next.phase === 'playing'); // every few seconds, while the game runs
   const changed = JSON.stringify(next) !== JSON.stringify(view);
   if (!changed) return;
   if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) {
@@ -123,6 +125,7 @@ function onTaken() {
 
 function leave() {
   if (session && view && !isHost()) rememberLeft(session.code, session.id);
+  if (session) markGame(session.code, false);
   session?.close();
   forgetSeat();
   session = null;
@@ -164,6 +167,8 @@ const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, 
 const host = (name, saved, screen) => open(() => hostRoom({ name, saved, screen, onView, onError, onStatus, onTaken }));
 // Whether this device runs the room: as the first player, or as a screen that holds no cards.
 const isHost = () => (view.screen ? view.me < 0 : view.me === 0);
+
+const CLOSED = 'Cast list is closed until your game ends.';
 
 function home() {
   const invited = roomFromUrl();
@@ -216,7 +221,9 @@ function home() {
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
         h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, places go to the fewest cards.'),
         h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
-    h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
+    castLocked()
+      ? h('p', { class: 'hint cast-closed' }, CLOSED)
+      : h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
     photoCredits(),
     h('p', { class: 'version' }, `Updated ${updated()}`)));
 }
@@ -498,7 +505,7 @@ function render() {
   let screen;
   if (!view) screen = session
     ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
-    : location.hash === '#cast' ? castList() : home();
+    : location.hash !== '#cast' ? home() : castLocked() ? castClosed(CLOSED) : castList();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
     status && h('p', { class: 'banner', role: 'status' }, STATUS[status]), screen);
@@ -506,6 +513,9 @@ function render() {
   aim();
   animate(app, before, view);
 }
+
+// Another tab started or finished a game.
+window.addEventListener('storage', (e) => { if (e.key === LOCK_KEY && !session && !view && !document.activeElement?.matches('input')) render(); });
 
 window.addEventListener('hashchange', () => { if (!session && !view) { render(); window.scrollTo(0, 0); } });
 

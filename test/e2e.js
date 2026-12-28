@@ -106,6 +106,13 @@ try {
   await guests[0].reload();
   await guests[0].waitForSelector('.table');
 
+  // The cast list is shut in another tab while this browser's game runs.
+  const peek = await guests[0].context().newPage();
+  peek.on('pageerror', (e) => errors.push(e.message));
+  await peek.goto('http://127.0.0.1:8884/#cast');
+  await peek.waitForSelector('text=closed until your game ends');
+  assert.equal(await peek.locator('.cast-entry').count(), 0);
+
   const used = new Set();
   let right = 0;
   let wrong = 0;
@@ -138,7 +145,9 @@ try {
       assert.equal(Boolean(picked), Boolean(move), 'the hint is wrong about whether a card can be played');
       if (picked) await page.click(`.hand .card[data-id="${picked}"]`);
     }
-    const before = await page.textContent('.last');
+    // The last line alone can repeat, so compare everything a move can change.
+    const seen = () => [...document.querySelectorAll('.history li, .players li, .hand .card')].map((e) => e.dataset.id || e.textContent).join();
+    const before = await page.evaluate(seen);
     if (move) {
       await page.click(`.hand .card[data-id="${move.card}"]`);
       await page.fill('#movie', move.movie.title);
@@ -147,7 +156,7 @@ try {
       right++;
     } else if (!wrong) {
       // Try one wrong answer on purpose: the card stays and one more is drawn.
-      const movie = MOVIES.find((m) => !m.cast.includes(hand[0]));
+      const movie = MOVIES.find((m) => !used.has(m.title) && !m.cast.includes(hand[0]));
       await page.click(`.hand .card[data-id="${hand[0]}"]`);
       await page.fill('#movie', movie.title);
       await page.click('#play');
@@ -156,8 +165,8 @@ try {
       await page.click('#pass');
       passed++;
     }
-    await page.waitForFunction((was) => !document.querySelector('#pass') || document.querySelector('.last').textContent !== was
-      || document.querySelector('.over'), before);
+    await page.waitForFunction(([was, read]) => !document.querySelector('#pass') || new Function(`return (${read})()`)() !== was
+      || document.querySelector('.over'), [before, seen.toString()]);
     if (turns === 2 || turns === 4) {
       // The pointer on every table is closest to the seat of whoever has the turn.
       await host.waitForTimeout(800);
@@ -177,6 +186,8 @@ try {
   }
   for (const page of pages) await page.waitForSelector('.over');
   await shot(host, 'winner');
+  await peek.waitForSelector('.cast-entry'); // and open again once it is over
+  await peek.close();
   assert.equal(lost, 1, 'no guest move was dropped, so resending was not tested');
   console.log(`finished in ${turns} turns: ${right} matches, ${wrong} wrong, ${passed} passes; ${await host.textContent('.winner')}`);
   assert.equal(await host.locator('.over .players b', { hasText: '1 win' }).count(), 1);

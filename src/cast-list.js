@@ -30,12 +30,18 @@ function entry(id) {
   return item;
 }
 
-export function castList() {
-  const photos = CAST_IDS.filter(hasPhoto).length;
+const backLink = () => {
   const back = el('a', '', '← Back');
   back.href = '#';
+  return back;
+};
+
+export const castClosed = (why) => el('section', 'screen cast-list', backLink(), el('h2', '', 'Cast list'), el('p', 'hint', why));
+
+export function castList() {
+  const photos = CAST_IDS.filter(hasPhoto).length;
   return el('section', 'screen cast-list',
-    back,
+    backLink(),
     el('h2', '', 'Cast list'),
     el('p', 'hint', `${CAST_IDS.length} cards, ${MOVIES.length} films, ${photos} photos. Tap a film count to see the films.`),
     ...GROUPS.flatMap(([group, heading]) => {
