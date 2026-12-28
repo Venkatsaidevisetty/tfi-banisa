@@ -6,6 +6,7 @@ import './style.css';
 import homeArt from './home.svg?raw';
 import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
+import { aim, pointer, seatStyle } from './tabletop.js';
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
@@ -352,6 +353,7 @@ function place(parent, ...nodes) {
 }
 
 const tableScreen = h('section', { class: 'screen table' });
+const tabletop = h('div', { class: 'tabletop' });
 const handArea = h('div', { class: 'hand-area' });
 const handBox = h('div', { class: 'hand' });
 const handCards = new Map();
@@ -429,9 +431,15 @@ function table() {
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
     hand());
   return place(tableScreen,
-    h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}` },
+    place(tabletop,
+      h('ul', { class: 'players' }, view.players.map((p, i) => h('li', {
+        class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}${p.place ? ' done' : ''}`,
+        style: seatStyle(i, view.me, view.players.length),
+        'aria-current': i === view.turn ? 'true' : null,
+      },
       h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, p.place ? ordinal(p.place) : String(p.cards))))),
-    h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
+      pointer,
+      h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle]))),
     last && lastLine,
     alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
@@ -474,6 +482,7 @@ function render() {
   place(app,
     status && h('p', { class: 'banner', role: 'status' }, STATUS[status]), screen);
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  aim();
   animate(app, before, view);
 }
 

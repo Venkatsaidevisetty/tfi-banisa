@@ -158,6 +158,20 @@ try {
     }
     await page.waitForFunction((was) => !document.querySelector('#pass') || document.querySelector('.last').textContent !== was
       || document.querySelector('.over'), before);
+    if (turns === 2 || turns === 4) {
+      // The pointer on every table is closest to the seat of whoever has the turn.
+      await host.waitForTimeout(800);
+      for (const p of pages) {
+        assert.ok(await p.evaluate(() => {
+          const middle = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+          const arrow = document.querySelector('.pointer svg');
+          if (!arrow) return Boolean(document.querySelector('.over'));
+          const [x, y] = middle(arrow);
+          const away = (el) => { const [a, b] = middle(el); return Math.hypot(a - x, b - y); };
+          return [...document.querySelectorAll('.tabletop .players li')].sort((a, b) => away(a) - away(b))[0].classList.contains('turn');
+        }), 'the pointer is not at the current player');
+      }
+    }
     if (turns === 2) { await shot(page, 'table-after'); await shot(pages.find((p) => p !== page), 'table'); }
     await host.waitForTimeout(60);
   }

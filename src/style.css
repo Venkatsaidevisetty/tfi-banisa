@@ -108,13 +108,22 @@ button.card{cursor:pointer;touch-action:manipulation;transition:transform .16s,b
 small{font:500 15px/1 var(--body)}
 
 /* Table */
-.table{--page:1040px;background:var(--peacock);gap:10px;padding-top:12px;padding-bottom:0}
-.table .players{justify-content:center}
-.table .players li{flex:0 1 auto;max-width:180px;min-height:44px;padding:4px 12px 4px 5px;border-radius:10px;background:var(--peacock-deep)}
-.table .players span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.table .players b{order:-1;flex:none;display:grid;place-items:center;min-width:27px;height:35px;padding-top:4px;border-radius:5px;background:var(--stock);color:var(--ink);font:800 19px/1 var(--display);box-shadow:2px -2px 0 #d8c69c}
-.table .players li.turn{background:var(--turmeric);color:var(--ink)}
-.middle .card{width:clamp(104px,18vh,210px)}
+.table{--page:1040px;background:#073b3e;gap:8px;padding-top:8px;padding-bottom:0}
+.tabletop{--card:clamp(88px,13.5vh,170px);--seat:84px;position:relative;z-index:2;display:grid;place-items:center;width:100%;max-width:600px;height:calc(var(--card) * 1.4 + 184px)}
+.tabletop::before{content:"";position:absolute;inset:26px 20px;border-radius:999px;border:9px solid #8a4a1c;
+  background:radial-gradient(ellipse at 50% 38%,#17898c,var(--peacock) 70%);
+  box-shadow:0 0 0 2px #5a2c0c,0 9px 0 #4a230a,0 16px 20px #0007,inset 0 3px 10px #0006}
+.table .players{position:absolute;inset:0;display:block}
+.table .players li{position:absolute;left:calc(50% + var(--x) * (50% - var(--seat) / 2));top:calc(50% + var(--y) * (50% - 31px));translate:-50% -50%;
+  width:var(--seat);flex-direction:column;gap:3px;padding:5px 5px 2px;border-radius:12px;background:#052c2f;text-align:center;font-size:15px;line-height:1.25}
+.table .players span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table .players .offline span{white-space:normal;overflow-wrap:anywhere;max-height:2.5em}
+.table .players b{order:-1;display:grid;place-items:center;min-width:27px;height:33px;padding:4px 5px 0;border-radius:5px;background:var(--stock);color:var(--ink);font:800 19px/1 var(--display);box-shadow:2px -2px 0 #d8c69c,4px -4px 0 #b9a679}
+.table .players li.turn{background:var(--turmeric);color:var(--ink);box-shadow:0 0 0 3px var(--stock),0 0 22px #ffc226b0}
+.table .players .done b{background:var(--turmeric);box-shadow:none}
+.pointer{position:absolute;left:50%;top:50%;width:0;height:0;z-index:3;transition:transform .55s cubic-bezier(.3,1.25,.5,1);pointer-events:none}
+.pointer svg{position:absolute;left:-18px;top:calc(var(--card) * .7 + 2px);width:36px;height:27px;overflow:visible;fill:var(--turmeric);stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+.middle .card{width:var(--card)}
 .last{max-width:46ch;font-weight:700}
 .table>.last::before,.history li::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.45em;border-radius:50%;background:currentColor;opacity:.5}
 .table>.last.good::before,.history .good::before{background:var(--turmeric);opacity:1}
@@ -132,12 +141,19 @@ small{font:500 15px/1 var(--body)}
 /* A card is picked: both cards shrink so the movie box and suggestions fit above a phone keyboard. */
 .picking .middle{display:flex;align-items:center;justify-content:center;gap:12px}
 .plus{font:800 30px/1 var(--display)}
-@media(max-width:759px){.picking .middle .card{width:68px}.picking>.last{display:none}}
+.picking .middle .card{width:calc(var(--card) * .78)}
+@media(max-width:759px){
+  .picking .tabletop{height:116px}
+  .picking .tabletop::before{inset:0 20px 6px}
+  .picking .players,.picking .pointer{display:none}
+  .picking .middle .card{width:66px}
+  .picking>.last{display:none}
+}
 .hand{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px 8px;padding-top:8px}
 .table>.history,.table>.link{position:relative;margin:0}
 .history li{padding:5px 0;text-align:left}
 .table>.history{padding-bottom:4px}
-@media(min-width:760px){.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 12px}.hand .card{width:clamp(96px,15vh,124px)}}
+@media(min-width:760px){.tabletop{--seat:116px}.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 12px}.hand .card{width:clamp(96px,15vh,124px)}}
 
 /* Motion. The movements themselves are in motion.js. */
 .middle{position:relative;z-index:2}
