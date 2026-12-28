@@ -7,13 +7,17 @@ const squash = (s) => String(s).toLowerCase().replace(/&/g, 'and').replace(/[^a-
 // Telugu titles have no fixed English spelling, so sounds that people write differently are made equal:
 // Sarileru Neekevvaru and Sarileru Nikevvaru, or Sankranthiki and Sankrantiki.
 const NUMBERS = { one: '1', two: '2', three: '3', ii: '2', iii: '3', number: 'no' };
-const sound = (s) => squash(String(s).toLowerCase().replace(/[a-z]+/g, (word) => NUMBERS[word] || word))
+// Within a word: Evadu for Yevadu, Vuppena for Uppena, Venki for Venky.
+const say = (word) => NUMBERS[word] || word.replace(/^ye(?=.)/, 'e').replace(/^vu(?=.)/, 'u').replace(/(?<=..)y$/, 'i');
+const sound = (s) => squash(String(s).toLowerCase().replace(/[a-z]+/g, say))
+  .replace(/x/g, 'ks')
   .replace(/aa/g, 'a').replace(/ee|ii/g, 'i').replace(/oo|uu/g, 'u')
   .replace(/([bdgkptj])h/g, '$1').replace(/chh/g, 'ch').replace(/sh/g, 's').replace(/w/g, 'v').replace(/z/g, 'j')
   .replace(/([a-z])\1/g, '$1');
 
 // Short names that people really use and that no rule would find.
-const SHORT = { OG: 'They Call Him OG', Ega: 'Eega', 'Em Maya Chesave': 'Ye Maaya Chesave', Sahoo: 'Saaho' };
+const SHORT = { OG: 'They Call Him OG', Ega: 'Eega', 'Em Maya Chesave': 'Ye Maaya Chesave', Sahoo: 'Saaho',
+  Dussehra: 'Dasara', Oopri: 'Oopiri', SVP: 'Sarkaru Vaari Paata', SLN: 'Sarileru Neekevvaru' };
 
 const add = (map, key, movie) => {
   if (!key) return;
@@ -38,6 +42,11 @@ Object.entries(SHORT).forEach(([name, title]) => {
 const parts = new Map();
 MOVIES.forEach((movie) => [movie.title, TELUGU[movie.wiki] || ''].forEach((name) => add(parts, squash(beforeColon(name)), movie)));
 parts.forEach((movies, key) => { if (!byName.has(key) && /\D/.test(key)) byName.set(key, movies); });
+// "Warrior" for "The Warriorr".
+MOVIES.forEach((movie) => {
+  const key = squash(movie.title.replace(/^The /, ''));
+  if (!byName.has(key)) byName.set(key, [movie]);
+});
 
 const names = new Map(MOVIES.map((movie) => [movie, [movie.title, ...movie.aliases, TELUGU[movie.wiki] || ''].filter(Boolean)]));
 
@@ -72,6 +81,9 @@ const everyName = [
   ...[...names].flatMap(([movie, list]) => list.map((name) => ({ plain: squash(name), heard: sound(name), films: [movie] }))),
   ...OTHER_FILMS.map((title) => ({ plain: squash(title), heard: sound(title), films: [], other: title })),
 ].map((n) => ({ ...n, heard: n.heard ?? sound(n.plain) }));
+
+const soundsLike = new Map();
+everyName.forEach(({ heard, films }) => films.forEach((movie) => add(soundsLike, heard, movie)));
 
 // The names closest to what was typed, over the whole list. The cards on the table play no part, so
 // a wild guess is never bent towards the right answer.
@@ -110,6 +122,10 @@ function search(input, cast, used = []) {
     return fits.find((m) => !used.includes(m.title)) || fits[0] || movies[0];
   };
   const exact = byName.get(key);
+  const alike = soundsLike.get(sound(input)) || [];
+  // Dada and Dhada are different films that are said and typed alike. The one with both cards is meant.
+  const meant = pick([...(exact || []), ...alike]);
+  if (meant && cast.length && cast.every((c) => meant.cast.includes(c))) return { movie: meant };
   if (exact) return { movie: pick(exact) };
   if (others.has(key)) return { other: others.get(key) };
   const found = closest(input);
