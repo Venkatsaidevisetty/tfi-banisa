@@ -192,7 +192,10 @@ try {
   await peek.close();
   assert.equal(lost, 1, 'no guest move was dropped, so resending was not tested');
   console.log(`finished in ${turns} turns: ${right} matches, ${wrong} wrong, ${passed} passes; ${await host.textContent('.winner')}`);
-  assert.equal(await host.locator('.over .players b', { hasText: '1 win' }).count(), 1);
+  // Equal turns and hints share first place, and each of those gets a win.
+  const firsts = await host.locator('.over .players strong', { hasText: '1st' }).count();
+  assert.ok(firsts >= 1);
+  assert.equal(await host.locator('.over .players b', { hasText: '1 win' }).count(), firsts);
   await host.click('#again');
   for (const page of pages) await page.waitForSelector('.lobby');
 
