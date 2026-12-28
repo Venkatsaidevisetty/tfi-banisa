@@ -638,3 +638,17 @@ test('only Tamil stars who match plenty of the regular cards are dealt', () => {
   for (const id of TAMIL_IDS) assert.ok(regular.filter((other) => share(id, other)).length >= 20, id);
   assert.ok(CAST.aish && !CAST_IDS.includes('aish'));
 });
+
+test('the turn clock runs on when a background host is only woken now and then, and waits out a sleep', () => {
+  const game = room();
+  engine.start(game, 5, Math.random, false, false, { turnSeconds: 90, gameMinutes: 30, now: 0 });
+  const turnNo = game.turnNo;
+  const left = () => engine.viewFor(game, 'a').clock.turn;
+  for (let now = 6000; now <= 30000; now += 6000) engine.tick(game, now); // players' pings
+  assert.equal(left(), 60000);
+  engine.tick(game, 330000); // asleep for five minutes
+  assert.equal(left(), 60000);
+  engine.tick(game, 331000);
+  assert.equal(left(), 59000);
+  assert.equal(game.turnNo, turnNo);
+});

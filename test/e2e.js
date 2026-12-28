@@ -266,6 +266,8 @@ try {
   // A big screen can run the room without playing: it has no cards, and two phones are enough.
   const tv = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
   tv.on('pageerror', (e) => errors.push(e.message));
+  // As in a background tab, the screen's own timers hardly run.
+  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, Math.max(ms, 60000)); });
   await tv.goto('http://127.0.0.1:8884/');
   await tv.click('#big-screen');
   await tv.waitForSelector('.lobby.board .qr svg');
@@ -373,6 +375,23 @@ try {
   await tv.waitForFunction((was) => document.querySelector('.last').textContent !== was, beforePass);
   await phones.find((p) => p !== mover).waitForSelector('.emote-quick .emote-pick'); // easy to react to
   await shot(phones.find((p) => p !== mover), 'emote-quick');
+  // The clock on a phone runs down and stays down, also through the screen sleeping and reconnecting mid-turn.
+  const left = async () => { const [m, s] = (await phones[0].textContent('.turn-clock')).split(':').map(Number); return m * 60 + s; };
+  const screenIs = (state) => tv.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await phones[0].waitForTimeout(1500);
+  const first = await left();
+  await phones[0].waitForTimeout(7000);
+  const later = await left();
+  assert.ok(first - later >= 5, `the clock went from ${first} to ${later} in 7 seconds`);
+  await screenIs('hidden');
+  await tv.waitForTimeout(3500);
+  await screenIs('visible');
+  await phones[0].waitForTimeout(6000);
+  const third = await left();
+  assert.ok(later - third >= 6 && later - third <= 14, `after reconnecting the clock went from ${later} to ${third}`);
   await tv.reload();
   await tv.waitForSelector('.table.board .middle .card');
 
