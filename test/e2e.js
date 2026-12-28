@@ -279,7 +279,18 @@ try {
   assert.equal(await tv.locator('.players li').count(), 2);
   await shot(tv, 'screen-lobby');
   // Ready from the phones deals the cards; changing your mind stops the countdown.
-  await tv.selectOption('#hand-size', '7');
+  // With a screen as host, a phone changes the settings and everyone sees it. A change takes Ready back.
+  await phones[0].click('#ready');
+  await tv.waitForSelector('text=1 of 2 ready');
+  await phones[1].check('#tamil');
+  await tv.waitForSelector('#tamil:checked');
+  await tv.waitForSelector('text=0 of 2 ready');
+  await phones[0].waitForSelector('#tamil:checked');
+  await phones[1].uncheck('#tamil');
+  await tv.waitForSelector('#tamil:not(:checked)');
+  await phones[1].selectOption('#hand-size', '7');
+  await tv.waitForFunction(() => document.querySelector('#hand-size').value === '7');
+  await phones[0].waitForSelector('#ready:has-text("I\'m ready")');
   await phones[0].click('#ready');
   await tv.waitForSelector('text=1 of 2 ready');
   await phones[1].click('#ready');

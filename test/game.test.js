@@ -566,3 +566,15 @@ test('other common spellings and short names find the film', () => {
     ['Venki', 'Venky'], ['Evadu', 'Yevadu'], ['Warrior', 'The Warriorr'], ['SVP', 'Sarkaru Vaari Paata'], ['SLN', 'Sarileru Neekevvaru'],
   ]) assert.equal(findMovie(typed)?.title, title, typed);
 });
+
+test('changing a setting takes Ready back, and settings are fixed during a game', () => {
+  const game = room();
+  game.players.forEach((p) => engine.setReady(game, p.id, true));
+  engine.setOptions(game, { tamil: true, handSize: 99, junk: 1 });
+  assert.equal(game.options.tamil, true);
+  assert.equal(game.options.handSize, 5);
+  assert.ok(game.players.every((p) => !p.ready));
+  engine.start(game);
+  engine.setOptions(game, { tamil: false });
+  assert.equal(game.options.tamil, true);
+});

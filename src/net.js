@@ -170,6 +170,8 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'pass') error = engine.pass(game, from, message.turnNo);
     else if (message.type === 'hint') error = engine.hint(game, from, message.turnNo);
     else if (message.type === 'ready') { engine.setReady(game, from, message.on); engine.readyTick(game); }
+    // With a screen as host nobody sits at it, so any player sets up the game.
+    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options); }
     else return;
     if (error) {
       if (from === id) onError(error);
@@ -228,7 +230,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
       if (error) onError(error); else broadcast();
     },
     ready: (on) => apply(id, { type: 'ready', on }),
-    options(options) { engine.setOptions(game, options); save({ host: true, id, game }); },
+    options: (patch) => apply(id, { type: 'options', options: patch }),
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
@@ -292,6 +294,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onEmote
     id,
     code,
     ready: (on) => { pending = { type: 'ready', on }; tell(pending); },
+    options: (patch) => tell({ type: 'options', options: patch }),
     play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
     hint: (turnNo) => { pending = { type: 'hint', turnNo }; tell(pending); },

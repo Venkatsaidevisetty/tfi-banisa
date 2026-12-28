@@ -92,13 +92,14 @@ function resetMove() {
 }
 
 function onView({ clock, options, ...next }) {
-  if (!view && options) loadOptions(options, { turn: TURN_SECONDS, game: GAME_MINUTES });
+  if (!view) seenOptions = null;
+  const reset = loadOptions(options);
   const ends = (left) => (left == null ? null : Date.now() + left);
   deadlines = clock && { turn: ends(clock.turn), game: ends(clock.game) };
   showClock();
   markGame(next.code, next.phase === 'playing'); // every few seconds, while the game runs
   const changed = JSON.stringify(next) !== JSON.stringify(view);
-  if (!changed) return;
+  if (!changed && !reset) return;
   if (!view || next.turnNo !== view.turnNo || next.phase !== view.phase) {
     // A card picked while waiting for your turn stays picked.
     const keep = view?.phase === 'playing' && next.phase === 'playing' && view.turn !== view.me && next.hand.includes(selected) ? selected : null;
@@ -272,22 +273,34 @@ function qr() {
   return box;
 }
 
-// The host's choices are kept with the room, so that the deal can start without anyone at the host.
-function saveOptions() {
-  const options = { handSize, reuse, tamil };
-  for (const [key, timer, max] of [['turnSeconds', turnTimer, MAX_TURN_SECONDS], ['gameMinutes', gameTimer, MAX_GAME_MINUTES]]) {
-    const value = timerValue(timer);
-    if (Number.isInteger(value) && value >= 0 && value <= max && !(timer.preset === 'custom' && !value)) options[key] = value;
-  }
-  session.options(options);
+// The choices are kept with the room, so that the deal can start without anyone at the host.
+function saveOptions(key) {
+  const timer = { turnSeconds: turnTimer, gameMinutes: gameTimer }[key];
+  const value = timer ? timerValue(timer) : { handSize, reuse, tamil }[key];
+  if (timer?.preset === 'custom' && !value) return; // still being typed
+  session.options({ [key]: value });
 }
 
-// After a reload the host's form shows the room's choices again.
-function loadOptions(options, presets) {
+// What the form on this device says now.
+const shownOptions = () => ({ handSize, reuse, tamil, turnSeconds: timerValue(turnTimer), gameMinutes: timerValue(gameTimer) });
+let seenOptions = null;
+
+// Shows the room's choices, after a reload or when someone else changes them. Only what changed is
+// touched, so that a custom time still being typed here is left alone. Says whether anything moved.
+function loadOptions(options) {
+  if (!options) return false;
+  const here = shownOptions();
+  const moved = Object.keys(here).filter((key) => (!seenOptions || options[key] !== seenOptions[key]) && options[key] !== here[key]);
+  seenOptions = options;
   const set = (timer, value, list) => Object.assign(timer, list.includes(value) ? { preset: value } : { preset: 'custom', custom: String(value) });
-  ({ handSize, reuse, tamil } = options);
-  set(turnTimer, options.turnSeconds, presets.turn);
-  set(gameTimer, options.gameMinutes, presets.game);
+  for (const key of moved) {
+    if (key === 'handSize') handSize = options.handSize;
+    else if (key === 'reuse') reuse = options.reuse;
+    else if (key === 'tamil') tamil = options.tamil;
+    else if (key === 'turnSeconds') set(turnTimer, options.turnSeconds, TURN_SECONDS);
+    else set(gameTimer, options.gameMinutes, GAME_MINUTES);
+  }
+  return moved.length > 0;
 }
 
 function readyButton(label) {
@@ -308,12 +321,12 @@ function readyLine() {
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
 const timerValue = (timer) => timer.preset === 'custom' ? Number(timer.custom) : timer.preset;
 
-function timerChoice(id, label, unit, options, max, timer) {
+function timerChoice(id, label, unit, options, max, timer, key) {
   const custom = timer.preset === 'custom';
   const select = h('select', { id, onchange: (e) => {
     const value = e.target.value;
     timer.preset = value === 'custom' ? value : Number(value);
-    saveOptions();
+    saveOptions(key);
     render();
     if (value === 'custom') document.getElementById(`${id}-custom`).focus();
   } },
@@ -323,17 +336,41 @@ function timerChoice(id, label, unit, options, max, timer) {
     h('label', {}, label, select),
     custom && h('label', {}, `${unit} (1–${max})`, h('input', {
       id: `${id}-custom`, type: 'number', inputmode: 'numeric', required: true, min: 1, max, step: 1,
-      value: timer.custom, oninput: (e) => { timer.custom = e.target.value; saveOptions(); },
+      value: timer.custom, oninput: (e) => { timer.custom = e.target.value; }, onchange: () => saveOptions(key),
     })),
   ];
+}
+
+// Who may change the settings: the host, and every player when the host is only a screen.
+const canSet = () => isHost() || Boolean(view.screen);
+
+function settingsFields() {
+  const most = maxHand(view.players.length, deckIds(tamil).length);
+  if (handSize > most) handSize = most;
+  return [
+    h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); saveOptions('handSize'); } },
+      HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
+    timerChoice('turn-seconds', 'Time per turn', 'seconds', TURN_SECONDS, MAX_TURN_SECONDS, turnTimer, 'turnSeconds'),
+    timerChoice('game-minutes', 'Game ends after', 'minutes', GAME_MINUTES, MAX_GAME_MINUTES, gameTimer, 'gameMinutes'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; saveOptions('reuse'); } }),
+      h('span', {}, 'Allow the same movie more than once')),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; saveOptions('tamil'); render(); } }),
+      h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
+  ];
+}
+
+// Kept between redraws, so that it stays open while it is being used.
+const nextSettings = h('details', { class: 'next-settings' });
+function settingsBox() {
+  nextSettings.replaceChildren(h('summary', {}, 'Settings for the next game'),
+    h('form', { class: 'panel', onsubmit: (e) => e.preventDefault() }, settingsFields().flat().filter(Boolean)));
+  return nextSettings;
 }
 
 function lobby() {
   preloadPhotos();
   const amHost = isHost();
   const board = amHost && view.screen;
-  const most = maxHand(view.players.length, deckIds(tamil).length);
-  if (handSize > most) handSize = most;
   return h('section', { class: `screen lobby${board ? ' board' : ''}` },
     h('div', { class: 'ticket' },
       board && h('p', {}, 'Scan with your phone camera to join'),
@@ -347,21 +384,14 @@ function lobby() {
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     view.me >= 0 && readyButton("I'm ready"),
     readyLine(),
-    amHost
+    canSet()
       ? h('form', { class: 'panel', onsubmit: (e) => {
         e.preventDefault();
         session.start({ handSize, reuse, tamil, turnSeconds: timerValue(turnTimer), gameMinutes: timerValue(gameTimer) });
       } },
-        h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); saveOptions(); } },
-          HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
-        timerChoice('turn-seconds', 'Time per turn', 'seconds', TURN_SECONDS, MAX_TURN_SECONDS, turnTimer),
-        timerChoice('game-minutes', 'Game ends after', 'minutes', GAME_MINUTES, MAX_GAME_MINUTES, gameTimer),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; saveOptions(); } }),
-          h('span', {}, 'Allow the same movie more than once')),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; saveOptions(); render(); } }),
-          h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
-        h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
-        h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
+        ...settingsFields(),
+        amHost && h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
+        amHost && h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
       : null,
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
@@ -561,6 +591,7 @@ function over() {
     emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
+    view.screen && settingsBox(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
     h('button', { class: 'link', onclick: leave }, 'Leave room'),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));

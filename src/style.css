@@ -249,3 +249,7 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .is-ready{color:var(--turmeric);font-weight:700}
 .over .is-ready{color:var(--kumkum)}
 #ready{width:100%;max-width:560px}
+
+.next-settings{width:100%;max-width:560px}
+.next-settings .panel label:not(.check){display:flex;align-items:center;justify-content:space-between}
+.next-settings .panel input[type=number]{width:150px;margin-left:8px}

@@ -24,6 +24,8 @@ through a public MQTT relay, so there is no server to pay for. The host must kee
 
 Everyone in the lobby taps "I'm ready", and the cards are dealt once all have (at least 2).
 
+When a screen hosts, any player can change the settings from their phone; a change takes everyone's Ready back.
+
 A Mac or TV browser can host without playing ("Use this screen as the table"): it shows the
 room's QR code and the table, and everyone plays on their phones.
 Anyone who knew the relay topics could read a game's messages, so treat it as a party game.
