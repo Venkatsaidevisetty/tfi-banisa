@@ -10,7 +10,7 @@ Play: https://subhash928.github.io/tfi-banisa/
 - On your turn, pick a card and name a movie that has both that person and the middle one.
 - Right: your card becomes the new middle card. Wrong: you draw a card.
 - A hand never grows more than 2 cards past the deal. With a full hand, nothing makes you draw.
-- No idea? Take a hint (every third one you take adds a card), or pass and draw. If a whole round misses, a new middle card turns up.
+- No idea? Take a hint (every second one you take adds a card), or pass and draw. If a whole round misses, a new middle card turns up.
 - None of your cards can match? You draw one automatically, and play it if it matches.
   If nobody at the table can match, a new middle card turns up instead and nobody draws.
 - Each movie works once per game, unless the host allows repeats.

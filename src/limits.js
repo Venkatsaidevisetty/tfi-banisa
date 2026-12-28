@@ -7,7 +7,7 @@ export const TURN_SECONDS = [0, 30, 60, 90]; // 0 is no limit
 export const GAME_MINUTES = [0, 10, 20, 30];
 export const MAX_TURN_SECONDS = 600;
 export const MAX_GAME_MINUTES = 180;
-export const HINTS_PER_CARD = 3; // every third hint a player takes adds a card to their hand
+export const HINTS_PER_CARD = 2; // every second hint a player takes adds a card to their hand
 export const PLACES = 3; // the game goes on until this many players have finished
 
 // The cards in play. The Tamil actors join only when the host asks for them.

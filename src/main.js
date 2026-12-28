@@ -253,7 +253,7 @@ function home() {
         h('li', {}, 'Everyone gets a hand of TFI cast cards. One card sits in the middle.'),
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card. A full hand is 2 more than you were dealt, and then you draw no more.'),
-        h('li', {}, 'No idea? Take a hint, or pass and draw. Every third hint you take adds a card to your hand. If a whole round misses, a new middle card turns up.'),
+        h('li', {}, 'No idea? Take a hint, or pass and draw. Every second hint you take adds a card to your hand. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes. If nobody at the table can match, a new middle card turns up instead.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. Among those who do, fewest turns wins, then fewest hints, so the round is played out. The game goes on until 1st, 2nd and 3rd place are decided.'),
@@ -521,14 +521,14 @@ function hand() {
   }));
 }
 
-// The button fills by a third with each hint. Full means that hint drew a card.
+// The button fills by half with each hint. Full means that hint drew a card.
 function hintButton(busy) {
-  // Just after a third hint the button stays full until the next turn.
+  // Just after a second hint the button stays full until the next turn.
   const filled = view.hints % HINTS_PER_CARD || (view.canHint ? 0 : Math.min(view.hints, HINTS_PER_CARD));
   const costs = view.canHint ? filled === HINTS_PER_CARD - 1 && !view.full : filled === HINTS_PER_CARD;
   return h('button', { type: 'button', id: 'hint', disabled: busy || !view.canHint,
     style: `--fill: ${Math.round((filled / HINTS_PER_CARD) * 100)}%`,
-    'aria-label': `Hint. ${filled} of ${HINTS_PER_CARD} used. Every third hint adds a card.`,
+    'aria-label': `Hint. ${filled} of ${HINTS_PER_CARD} used. Every second hint adds a card.`,
     onclick: () => act(() => session.hint(view.turnNo)) }, costs ? 'Hint +1 card' : 'Hint');
 }
 

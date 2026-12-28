@@ -445,7 +445,7 @@ test('whole games with automatic draws always end and keep every card', () => {
   }
 });
 
-test('every third hint adds a card, counted afresh each game', () => {
+test('every second hint adds a card, counted afresh each game', () => {
   const game = room();
   rig(game, 'mahesh', ['pk', 'sam']);
   const player = game.players[0];
@@ -454,7 +454,7 @@ test('every third hint adds a card, counted afresh each game', () => {
     game.turnNo++;
     const held = player.hand.length;
     assert.equal(engine.hint(game, 'a', game.turnNo), null);
-    assert.equal(player.hand.length - held, n % 3 === 0 ? 1 : 0, `hint ${n}`);
+    assert.equal(player.hand.length - held, n % engine.HINTS_PER_CARD === 0 ? 1 : 0, `hint ${n}`);
     assert.equal(engine.viewFor(game, 'a').hints, n);
   }
   engine.start(game);
@@ -635,7 +635,7 @@ test('a hand stops growing two cards past the deal', () => {
     const player = game.players[game.turn];
     assert.equal(engine.viewFor(game, player.id).full, true);
     assert.equal(game.log.at(-1).text.includes('drew'), false);
-    // Neither a wrong film nor a third hint adds a card.
+    // Neither a wrong film nor a hint that would cost one adds a card.
     player.hints = engine.HINTS_PER_CARD - 1;
     engine.hint(game, player.id, game.turnNo);
     const wrong = MOVIES.find((m) => !m.cast.includes(game.pile.at(-1)) && findMovie(m.title, [player.hand[0], game.pile.at(-1)]) === m);
