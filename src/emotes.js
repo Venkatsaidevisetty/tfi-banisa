@@ -1,6 +1,6 @@
 // Emote bubbles over the seats, and the buttons that send them. All of it lives outside the redraws
 // of the game, so a bubble is never cut short by a move and a tap never disturbs typing.
-import { EMOTES, EMOTE_GAP_MS, fitting } from './emote-list.js';
+import { EMOTES, EMOTE_GAP_MS, EMOTE_TABS, fitting } from './emote-list.js';
 import { drawEmote } from './emote-art.js';
 
 const KEY = 'tfi-banisa-emotes';
@@ -89,7 +89,24 @@ const quick = el('div', 'emote-quick');
 const tray = el('div', 'emote-tray');
 tray.id = 'emote-tray';
 tray.hidden = true;
-tray.append(...Object.keys(EMOTES).map(emoteButton));
+const tabs = el('div', 'emote-tabs');
+const pages = Object.entries(EMOTE_TABS).map(([name, ids]) => {
+  const page = el('div', 'emote-page');
+  page.append(...ids.map(emoteButton));
+  const tab = el('button', 'emote-tab', name);
+  tab.type = 'button';
+  tab.addEventListener('click', () => openPage(page));
+  tabs.append(tab);
+  return { page, tab };
+});
+function openPage(shown) {
+  for (const { page, tab } of pages) {
+    page.hidden = page !== shown;
+    tab.setAttribute('aria-pressed', String(page === shown));
+  }
+}
+openPage(pages[0].page);
+tray.append(tabs, ...pages.map(({ page }) => page));
 const toggle = el('button', 'emote-toggle');
 toggle.append(drawEmote('comedy'));
 toggle.type = 'button';
