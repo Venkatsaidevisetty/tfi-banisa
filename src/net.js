@@ -1,7 +1,12 @@
 // Players talk through a public MQTT broker, so the site needs no server of its own.
 // The host's browser runs the game; guests send moves and receive their own view.
-import mqtt from 'mqtt';
-import * as engine from './engine.js';
+
+// These are large, so they load while the first screen is already showing. Guests never need the engine.
+const load = (get) => () => get().catch(() => { throw new Error('The game did not finish loading.'); });
+const loadMqtt = load(() => import('mqtt'));
+const loadEngine = load(() => import('./engine.js'));
+// Fetches them ahead of the tap that needs them.
+export const warmUp = (hosting) => Promise.allSettled([loadMqtt(), hosting && loadEngine()]);
 
 const BROKERS = (import.meta.env?.VITE_BROKERS
   || 'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt').split(',');
@@ -54,7 +59,8 @@ function keepAwake() {
   };
 }
 
-function connect(url) {
+async function connect(url) {
+  const { default: mqtt } = await loadMqtt();
   return new Promise((resolve, reject) => {
     const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30 });
     const fail = () => { client.end(true); reject(new Error('Could not reach the game relay.')); };
@@ -112,6 +118,7 @@ function hangUp(client) {
 }
 
 export async function hostRoom({ name, saved, screen = false, onView, onError, onStatus, onTaken }) {
+  const engine = await loadEngine();
   let client;
   let game = saved?.game;
   const id = saved?.id || newPlayerId();
@@ -139,8 +146,9 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
   };
   const broadcast = () => {
     save({ host: true, id, game });
-    if (game.screen) sendTo(id); // the big screen is not a player, but shows the table
-    game.players.forEach((p) => sendTo(p.id));
+    // The others first: drawing this device's own screen takes longer than sending.
+    game.players.forEach((p) => { if (p.id !== id) sendTo(p.id); });
+    sendTo(id); // a big screen is not a player, but shows the table
   };
 
   function apply(from, message) {

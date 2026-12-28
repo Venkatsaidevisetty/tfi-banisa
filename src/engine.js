@@ -1,21 +1,14 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
-import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
+import { CAST } from './cast.js';
 import { MOVIES } from './movies.js';
 import { findMovie, otherFilm, isUnclear, wasCorrected, shownTitle } from './match.js';
+import { HAND_SIZES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, HINTS_PER_CARD, PLACES, maxHand, deckIds, ordinal } from './limits.js';
+
+export * from './limits.js';
 
 export const MAX_PLAYERS = 8;
-export const HAND_SIZES = [5, 7, 9];
-export const TURN_SECONDS = [0, 30, 60, 90]; // 0 is no limit
-export const GAME_MINUTES = [0, 10, 20, 30];
-export const MAX_TURN_SECONDS = 600;
-export const MAX_GAME_MINUTES = 180;
-export const HINTS_PER_CARD = 3; // every third hint a player takes adds a card to their hand
-export const PLACES = 3; // the game goes on until this many players have finished
 
 const validLimit = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-
-// The largest hand everyone can be dealt in full, with one card left for the middle.
-export const maxHand = (players, cards = deckIds(false).length) => HAND_SIZES.filter((n) => n * players < cards).at(-1);
 
 export function createGame(code) {
   return { code, phase: 'lobby', players: [], handSize: 5, turnSeconds: 60, gameMinutes: 30, reuse: false, autoDraw: true, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null, dealAt: null,
@@ -42,7 +35,6 @@ const active = (game) => game.players.filter((p) => !p.left);
 // Those still taking turns: not gone, and not yet out of cards.
 const playing = (game) => active(game).filter((p) => !p.place);
 const finished = (game) => game.players.filter((p) => p.place);
-export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
 
 // Someone left, or the host removed them. Before the deal the seat is freed. After it, their hand is
 // kept and their turns are passed over, so that they can come back.
@@ -76,9 +68,6 @@ export function shuffle(list, random = Math.random) {
   }
   return out;
 }
-
-// The cards in play. The Tamil actors join only when the host asks for them.
-export const deckIds = (tamil) => (tamil ? CAST_IDS : CAST_IDS.filter((id) => !TAMIL_IDS.includes(id)));
 
 // A card with only a few films makes a hard opening.
 const goodOpener = (id) => CAST[id].group !== 'support' && MOVIES.filter((m) => m.cast.includes(id)).length >= 12;
