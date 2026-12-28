@@ -368,8 +368,10 @@ try {
   assert.equal(await asha.locator('.emote-bar, .emote').count(), 0);
   await bala.waitForTimeout(2100);
   await bala.click('.emote-toggle');
-  await bala.click('.emote-tray [data-send="comedy"]');
-  await tv.waitForSelector('.emote[data-emote="comedy"]');
+  await bala.click('.emote-tab:has-text("Dank")');
+  await shot(bala, 'emote-dank-tray');
+  await bala.click('.emote-tray [data-send="vammo"]');
+  await tv.waitForSelector('.emote[data-emote="vammo"]');
   assert.equal(await asha.locator('.emote').count(), 0);
   await asha.click('#emotes');
 
