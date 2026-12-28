@@ -391,6 +391,28 @@ scenarios['two people act at the same moment'] = async () => {
   await onTurn([host, ...guests]);
 };
 
+scenarios['a tap counts even if the screen changes under the finger'] = async () => {
+  const { host, guests: [ravi, sita] } = await room(['Host', 'Ravi', 'Sita']);
+  const press = async (page, selector, meanwhile) => {
+    await page.locator(selector).scrollIntoViewIfNeeded();
+    const box = await page.locator(selector).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await meanwhile();
+    await pause(250);
+    await page.mouse.up();
+  };
+  await press(ravi, '#ready', () => sita.click('#ready'));
+  await host.waitForSelector('text=2 of 3 ready');
+  await ravi.waitForSelector('text=2 of 3 ready'); // what arrived during the tap is shown after it
+  // What arrives while leaving does not bring the room back.
+  await press(ravi, 'text=Leave room', () => sita.click('#ready'));
+  await ravi.waitForSelector('.home');
+  await pause(500);
+  assert.equal(await ravi.locator('.lobby').count(), 0);
+  await seats(host, 2);
+};
+
 scenarios['reloading at every stage'] = async () => {
   const { host, guests: [ravi, sita] } = await room(['Host', 'Ravi', 'Sita']);
   await ravi.click('#ready');

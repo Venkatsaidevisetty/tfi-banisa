@@ -91,7 +91,22 @@ function resetMove() {
   form = null;
 }
 
-function onView({ clock, options, ...next }) {
+// A redraw replaces buttons, and a tap on a button that is replaced under the finger is lost. News from the
+// room therefore waits until the finger is lifted, but never for long.
+const news = [];
+let pressed = false;
+let lift;
+function lifted() {
+  clearTimeout(lift);
+  pressed = false;
+  news.splice(0).forEach((show) => show());
+}
+document.addEventListener('pointerdown', () => { pressed = true; clearTimeout(lift); lift = setTimeout(lifted, 1000); }, true);
+// The click comes just after the finger is lifted.
+['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { clearTimeout(lift); lift = setTimeout(lifted, 60); }, true));
+const afterTap = (show) => (...args) => { if (pressed) news.push(() => show(...args)); else show(...args); };
+
+const onView = afterTap(({ clock, options, ...next }) => {
   if (!view && options) loadOptions(options, { turn: TURN_SECONDS, game: GAME_MINUTES });
   const ends = (left) => (left == null ? null : Date.now() + left);
   deadlines = clock && { turn: ends(clock.turn), game: ends(clock.game) };
@@ -113,7 +128,7 @@ function onView({ clock, options, ...next }) {
   suggestEmotes(view, next);
   view = next;
   render();
-}
+});
 function onEmote(from, emote) {
   const player = view?.players[from];
   if (player && view.phase !== 'lobby') showEmote(from, emote, from === view.me ? 'You' : player.name);
@@ -123,9 +138,10 @@ onSend((emote) => {
   if (!isHost()) onEmote(view.me, emote); // the host's own comes back by itself
   return true;
 });
-const onError = (message) => { busy = false; toast(message); render(); };
-const onStatus = (next) => { if (next !== status) { status = next; render(); } };
+const onError = afterTap((message) => { busy = false; toast(message); render(); });
+const onStatus = afterTap((next) => { if (next !== status) { status = next; render(); } });
 function onTaken() {
+  news.length = 0;
   session = null;
   view = null;
   status = '';
@@ -137,6 +153,7 @@ function onTaken() {
 }
 
 function leave() {
+  news.length = 0;
   // Before the first answer there is no view, but the seat may be one this browser already had.
   if (session && (view ? !isHost() : savedSeat(localStorage)?.id === session.id)) rememberLeft(session.code, session.id);
   if (session) markGame(session.code, false);
