@@ -23,15 +23,42 @@ const note = (game, text, kind = 'info') => {
 // Names go into everyone's list and history, so nothing invisible or direction-changing may hide in them.
 const visible = (text) => String(text).replace(/[\p{C}\p{Default_Ignorable_Code_Point}\s]+/gu, (run) => (/\s/.test(run) ? ' ' : '')).trim();
 
-export function addPlayer(game, id, name) {
+export function addPlayer(game, id, name, now = Date.now()) {
   if (game.players.some((p) => p.id === id)) return null;
   if (game.phase !== 'lobby') return 'That game has already started.';
   if (game.players.length >= MAX_PLAYERS) return `That room is full (${MAX_PLAYERS} players).`;
   let clean = visible([...visible(name)].slice(0, 16).join('')) || 'Player';
+  const asked = clean.toLowerCase();
   for (let n = 2; game.players.some((p) => p.name === clean); n++) clean = `${clean.replace(/ \d+$/, '')} ${n}`;
-  game.players.push({ id, name: clean, hand: [] });
+  const before = game.replaced?.[id];
+  game.players.push({ id, name: clean, asked, joinedAt: now, heardAt: now, hand: [], ...(before && { wins: before.wins }) });
+  if (before) delete game.replaced[id];
   note(game, `${clean} joined.`);
   return null;
+}
+
+// Someone who moves from WhatsApp to Safari, or to a private tab, arrives as a new player with the same name, and
+// their old seat falls silent. Such a seat is given up, never handed over: the newcomer gets nothing from it, and
+// if it was a different person after all, they are let back in as soon as their screen is on again.
+export const SILENT_MS = 16000;
+const SWITCH_MS = 15000; // the old browser may go on for a while after the switch
+export function heardFrom(game, id, now = Date.now()) {
+  const player = game.players.find((p) => p.id === id);
+  if (player) player.heardAt = now;
+}
+export function giveUpOldSeats(game, hostId, now = Date.now(), random = Math.random) {
+  const silent = (p) => now - p.heardAt >= SILENT_MS;
+  for (const old of active(game)) {
+    if (old.id === hostId || !old.asked || old.place || !silent(old)) continue;
+    const next = active(game).find((p) => p !== old && p.asked === old.asked && !silent(p)
+      && p.joinedAt > old.joinedAt && old.heardAt <= p.joinedAt + SWITCH_MS);
+    if (!next) continue;
+    if (game.phase === 'lobby') game.replaced = { ...game.replaced, [old.id]: { name: old.name, wins: old.wins } };
+    removePlayer(game, old.id, random, true); // no cards for turns missed: they did not choose to leave
+    if (game.phase === 'lobby') next.name = old.name;
+    return true;
+  }
+  return false;
 }
 
 const active = (game) => game.players.filter((p) => !p.left);
@@ -65,6 +92,7 @@ export function returnPlayer(game, id, random = Math.random) {
   if (!player?.left) return;
   const waiting = playing(game).length < 2; // nobody was drawn for while there was no one to play against
   player.left = false;
+  player.joinedAt = player.heardAt = Date.now();
   let drawn = 0;
   if (game.phase === 'playing' && !player.place) while (drawn < (player.missed || 0) && draw(game, player, random)) drawn++;
   player.missed = 0;

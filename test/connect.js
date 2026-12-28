@@ -251,6 +251,62 @@ scenarios['guest opens the invite link again in a second tab'] = async () => {
   await allReady([host, second, guests[1]]);
 };
 
+// The same person in another browser, where nothing is saved. The page left behind falls silent or stays hidden.
+const hide = (page, value = 'hidden') => page.evaluate((state) => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, value);
+const names = async (host) => (await state(host)).players.filter((p) => !p.left).map((p) => p.name);
+scenarios['a guest moves from WhatsApp to Safari and has one seat'] = async () => {
+  const { host, guests: [old, sita], code } = await room(['Host', 'Vicky', 'Sita']);
+  await old.click('#ready');
+  await old.context().close();
+  const safari = await phone(invite(code));
+  await join(safari, code, 'vicky ');
+  await safari.waitForSelector('.lobby');
+  await until(async () => (await names(host)).join() === 'Host,Sita,Vicky', 'one Vicky', 25000);
+  await allReady([host, sita, safari]);
+  assert.equal((await state(host)).players.length, 3);
+};
+
+scenarios['a guest moves to a private tab after Ready, and the old seat is not played'] = async () => {
+  const { host, guests: [old, sita], code } = await room(['Host', 'Vicky', 'Sita']);
+  for (const p of [host, sita, old]) if (p !== sita) await p.click('#ready');
+  await hide(old); // still running in the background
+  const next = await phone(invite(code));
+  await join(next, code, 'Vicky');
+  await next.waitForSelector('.lobby');
+  await next.click('#ready');
+  await sita.click('#ready');
+  await next.waitForSelector('.table');
+  await until(async () => (await names(host)).join() === 'Host,Sita,Vicky 2', 'the old seat to be passed over', 25000);
+  await pause(6000);
+  assert.equal((await names(host)).length, 3, 'the hidden tab came back');
+};
+
+scenarios['two people called Vicky both keep their seats'] = async () => {
+  const { host, guests: [one, two] } = await room(['Host', 'Vicky', 'Vicky']);
+  await pause(24000); // both are here
+  await hide(one); // then one of them reads a message
+  await pause(22000);
+  assert.deepEqual(await names(host), ['Host', 'Vicky', 'Vicky 2']);
+  await hide(one, 'visible');
+  await allReady([host, one, two]);
+};
+
+scenarios['a namesake who arrives while Vicky is away does not get their seat'] = async () => {
+  const { host, guests: [vicky], code } = await room(['Host', 'Vicky']);
+  await hide(vicky);
+  await pause(17000);
+  const other = await phone(invite(code));
+  await join(other, code, 'Vicky');
+  await other.waitForSelector('.lobby');
+  await until(async () => (await names(host)).length === 2, 'the silent seat to be given up', 25000);
+  await hide(vicky, 'visible'); // the first one was a different person: let back in
+  await until(async () => (await names(host)).join() === 'Host,Vicky,Vicky 2', 'both', 15000);
+  await allReady([host, vicky, other]);
+};
+
 scenarios['host rejoins from a tab opened long ago, without losing moves'] = async () => {
   const { host, guests } = await room(['Host', 'Ravi']);
   await allReady([host, ...guests]);

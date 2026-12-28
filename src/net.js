@@ -212,10 +212,16 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     } else broadcast();
   }
 
+  // When the host last began to hear the players, after opening, waking or reconnecting.
+  let hearingSince = Date.now();
+  let caughtUp = Date.now();
   function catchUp() {
     if (!client.connected) return; // nobody draws cards while the host is offline
+    if (Date.now() - caughtUp > PING_MS * 2) hearingSince = Date.now();
+    caughtUp = Date.now();
+    const freed = Date.now() - hearingSince > engine.SILENT_MS && engine.giveUpOldSeats(game, id);
     const dealt = engine.readyTick(game);
-    if (engine.tick(game) || dealt) broadcast();
+    if (engine.tick(game) || dealt || freed) broadcast();
   }
 
   listen(client, `${base}/host`, (message) => {
@@ -224,10 +230,18 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     if (typeof from !== 'string' || !/^[A-Z0-9]{20}$/.test(from) || from === id) return;
     seen.set(from, Date.now());
     catchUp(); // so that nobody is ever sent an old clock
-    const known = game.players.some((p) => p.id === from);
+    let known = game.players.some((p) => p.id === from);
+    if (!message.hidden) engine.heardFrom(game, from);
     if (message.type === 'leave') {
+      delete game.replaced?.[from];
       if (known) { engine.removePlayer(game, from); broadcast(); }
       return;
+    }
+    const replaced = game.replaced?.[from];
+    if (message.hidden && (replaced || game.players.find((p) => p.id === from)?.left)) return; // an old tab in the background
+    if (replaced && message.type !== 'join') {
+      known = !engine.addPlayer(game, from, replaced.name);
+      if (known) broadcast();
     }
     if (game.players.find((p) => p.id === from)?.left) { engine.returnPlayer(game, from); broadcast(); }
     if (message.type === 'join' && !known) {
@@ -239,7 +253,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'emote') emote(from, message.emote);
     else apply(from, message);
   });
-  client.on('connect', () => { hearAll(); broadcast(); });
+  client.on('connect', () => { hearingSince = Date.now(); hearAll(); broadcast(); });
   engine.tick(game); // a reload stops the clock for as long as it took
   const stopPings = every(PING_MS, broadcast);
   const stopClock = every(1000, catchUp);
@@ -308,7 +322,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onEmote
   let offline = false;
   // The host is given time to answer after each connection.
   let since = Date.now();
-  const tell = (message) => send(client, `${base}/host`, { ...message, id });
+  const tell = (message) => send(client, `${base}/host`, { ...message, id, hidden: document.visibilityState === 'hidden' });
   listen(client, `${base}/p/${id}`, (message) => {
     if (closed) return;
     heard = Date.now();
