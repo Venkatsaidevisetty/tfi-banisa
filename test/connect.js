@@ -121,15 +121,21 @@ const allReady = async (players, next = '.table') => {
 const cards = (page) => page.$$eval('.hand .card', (list) => list.map((c) => c.dataset.id));
 // The host's own record of the game.
 const state = (host) => host.evaluate(() => JSON.parse(localStorage.getItem('tfi-banisa-seat')).game);
+// Saves other text as the host's record and reloads in the same step, so that the running game cannot save over it.
+const reloadWith = (host, text, stores) => Promise.all([
+  host.waitForEvent('load'),
+  host.evaluate(([value, names]) => {
+    setTimeout(() => {
+      for (const name of names) window[name].setItem('tfi-banisa-seat', value);
+      location.reload();
+    });
+  }, [text, stores]),
+]);
 // Changes the host's record, as if the game had reached that point, and reloads the host.
 const edit = async (host, change) => {
-  await host.evaluate((source) => {
-    const seat = JSON.parse(sessionStorage.getItem('tfi-banisa-seat'));
-    new Function('game', `(${source})(game)`)(seat.game);
-    for (const store of [sessionStorage, localStorage]) store.setItem('tfi-banisa-seat', JSON.stringify(seat));
-    location.reload();
-  }, change.toString());
-  await host.waitForLoadState();
+  const seat = JSON.parse(await host.evaluate(() => sessionStorage.getItem('tfi-banisa-seat')));
+  change(seat.game);
+  await reloadWith(host, JSON.stringify(seat), ['sessionStorage', 'localStorage']);
 };
 const endGame = (host) => edit(host, (game) => { game.gameMinutes = 1; game.gameEndsAt = game.clockAt - 1; });
 async function onTurn(players) {
@@ -271,8 +277,7 @@ scenarios['a tab the phone had put away reloads with the newest game'] = async (
     await until(async () => (await state(host)).turnNo > before, 'a pass to count');
   }
   const { turnNo } = await state(host);
-  await host.evaluate((text) => { sessionStorage.setItem('tfi-banisa-seat', text); location.reload(); }, early);
-  await host.waitForLoadState();
+  await reloadWith(host, early, ['sessionStorage']);
   await host.waitForSelector('.table');
   assert.ok((await state(host)).turnNo >= turnNo, 'the game went back in time');
 };
