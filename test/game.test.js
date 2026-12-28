@@ -62,6 +62,7 @@ function rig(game, middle, hand) {
 test('a right answer sheds the card and wins on the last one', () => {
   const game = room();
   rig(game, 'mahesh', ['sam']);
+  game.players[1].turns = game.players[0].turns; // the other has had as many turns
   assert.equal(engine.play(game, 'a', game.turnNo, 'sam', 'Dookudu'), null);
   assert.equal(game.phase, 'over');
   assert.equal(game.winner, 'Anu');
@@ -104,7 +105,7 @@ test('views hide other hands and player ids', () => {
   engine.start(game);
   const view = engine.viewFor(game, 'b');
   assert.deepEqual(view.hand, game.players[1].hand);
-  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'place', 'ready', 'wins']);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'hints', 'host', 'left', 'name', 'online', 'place', 'ready', 'turns', 'wins']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
 
@@ -317,6 +318,7 @@ function table(players) {
   game.autoDraw = false;
   engine.start(game);
   game.turn = 0;
+  game.players.forEach((p, i) => { p.turns = i ? 0 : 1; });
   return game;
 }
 
@@ -331,11 +333,16 @@ function shed(game, i) {
 
 test('with four or more, the game goes on until three places are filled', () => {
   const game = table(5);
+  game.players[1].hints = 1;
+  game.players[2].hints = 2;
   shed(game, 0);
   assert.equal(game.phase, 'playing');
   assert.equal(game.players[0].place, 1);
   shed(game, 1);
   shed(game, 2);
+  assert.equal(game.phase, 'playing', 'the round is still being played');
+  engine.pass(game, 'p3', game.turnNo);
+  engine.pass(game, 'p4', game.turnNo);
   assert.equal(game.phase, 'over');
   assert.deepEqual(game.players.slice(0, 3).map((p) => p.place), [1, 2, 3]);
   assert.ok(game.players.slice(3).every((p) => p.place >= 4));
@@ -352,6 +359,7 @@ test('with three, finished players are skipped and the last one left is third', 
   engine.pass(game, 'p2', game.turnNo);
   assert.equal(game.turn, 1);
   shed(game, 1);
+  engine.pass(game, 'p2', game.turnNo);
   assert.equal(game.phase, 'over');
   assert.deepEqual(game.players.map((p) => p.place), [1, 2, 3]);
 });
@@ -360,6 +368,8 @@ test('if the others leave after someone has finished, the game ends', () => {
   const game = table(3);
   shed(game, 0);
   engine.removePlayer(game, 'p2');
+  assert.equal(game.phase, 'playing', 'the one left still has this turn');
+  engine.pass(game, 'p1', game.turnNo);
   assert.equal(game.phase, 'over');
   assert.deepEqual(game.players.map((p) => p.place), [1, 2, 3]);
 });
@@ -678,4 +688,41 @@ test('an old seat of the same name is given up, but nothing is handed over', () 
   engine.heardFrom(game, 'w', 50000);
   engine.heardFrom(game, 'v', 90000);
   assert.equal(engine.giveUpOldSeats(game, 'h', 90000), false);
+});
+
+test('the winner took the fewest turns, then the fewest hints, so the round is played out', () => {
+  const two = () => {
+    const game = table(2);
+    game.turn = 0;
+    game.players.forEach((p, i) => { p.turns = i ? 0 : 1; p.hand = ['pk']; });
+    game.pile = ['mahesh'];
+    game.reuse = true;
+    return game;
+  };
+  const film = MOVIES.find((m) => m.cast.includes('pk') && m.cast.includes('sam'));
+  const out = (game, i) => {
+    game.pile.push('sam');
+    assert.equal(engine.play(game, game.players[i].id, game.turnNo, 'pk', film.title), null);
+  };
+  // Both out in one turn: fewer hints wins, though they played second.
+  let game = two();
+  game.players[0].hints = 1;
+  out(game, 0);
+  assert.equal(game.phase, 'playing', 'the other player is owed a turn');
+  out(game, 1);
+  assert.equal(game.phase, 'over');
+  assert.deepEqual(game.players.map((p) => p.place), [2, 1]);
+  // Equal in both: they share.
+  game = two();
+  out(game, 0);
+  out(game, 1);
+  assert.deepEqual(game.players.map((p) => p.place), [1, 1]);
+  // The one who is owed a turn does not use it to get out: the first stays first, also if the turn times out.
+  game = two();
+  game.turnSeconds = 30;
+  game.turnEndsAt = game.clockAt + 30000;
+  out(game, 0);
+  wait(game, 40);
+  assert.equal(game.phase, 'over');
+  assert.deepEqual(game.players.map((p) => p.place), [1, 2]);
 });

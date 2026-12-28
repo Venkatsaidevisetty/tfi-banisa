@@ -79,7 +79,7 @@ export function removePlayer(game, id, random = Math.random, removed = false) {
     player.missed = 0;
   }
   note(game, `${player.name} left.`);
-  if (game.phase !== 'playing' || endIfDecided(game)) return;
+  if (game.phase !== 'playing' || endIfDecided(game, game.players[game.turn] === player)) return;
   if (game.players[game.turn] === player) {
     if (!removed && drawForMiss(game, player, random)) note(game, `${player.name} left during their turn and drew a card.`);
     nextTurn(game);
@@ -129,9 +129,10 @@ export function start(game, handSize = game.handSize, random = Math.random, reus
   // Open on a star with plenty of films, so the first turn is playable.
   const first = deck.find(goodOpener);
   deck = deck.filter((id) => id !== first);
-  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.hints = 0; p.place = null; p.notice = null; p.ready = false; });
+  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.hints = 0; p.turns = 0; p.place = null; p.notice = null; p.ready = false; });
   Object.assign(game, { dealAt: null, phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null, drewTurn: null, turnStartedAt: now, aloneMs: 0, optionsBy: null,
     clockAt: now, turnEndsAt: now + game.turnSeconds * 1000, gameEndsAt: now + game.gameMinutes * 60000 });
+  game.players[game.turn].turns = 1;
   note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.tamil ? ' Tamil stars are in the deck.' : ''}${game.reuse ? ' Movies can be used again.' : ''}`);
   settle(game, random);
   return null;
@@ -164,8 +165,12 @@ function nextTurn(game) {
     game.turn = (game.turn + 1) % game.players.length;
     const player = game.players[game.turn];
     if (!player.left && !player.place) break;
-    if (contest && !player.place && !player.removed) player.missed = (player.missed || 0) + 1;
+    if (contest && !player.place && !player.removed) {
+      player.missed = (player.missed || 0) + 1;
+      player.turns++; // being away gives no advantage in the ranking
+    }
   }
+  game.players[game.turn].turns++;
   game.turnNo++;
   game.turnStartedAt = game.clockAt;
   game.turnEndsAt = game.clockAt + (game.turnSeconds || 0) * 1000;
@@ -177,8 +182,26 @@ export function canMatch(game, player, middle = game.pile.at(-1)) {
   return MOVIES.some((m) => m.cast.includes(middle) && !used.has(m.title) && player.hand.some((c) => m.cast.includes(c)));
 }
 
+// Those out of cards are ranked by the fewest turns taken, then the fewest hints. Equals share a place.
+const better = (a, b) => a.turns - b.turns || a.hints - b.hints;
+function rank(game) {
+  const done = finished(game);
+  done.forEach((p) => { p.place = 1 + done.filter((other) => better(other, p) < 0).length; });
+}
+
+// Once someone is out, the others still get as many turns as they had, since they could match it with fewer hints.
+const mostTurns = (game) => Math.max(0, ...finished(game).map((p) => p.turns));
+// Whether someone is still owed a turn. The turn being taken now counts until it is over.
+function owed(game, turnOver = false) {
+  const most = mostTurns(game);
+  return playing(game).some((p) => p.turns < most || (!turnOver && most > 0 && p === game.players[game.turn] && p.turns <= most));
+}
+// One player left and nothing to settle: there is nobody to play against.
+const alone = (game) => playing(game).length < 2 && !owed(game);
+
 // Ends the game. Those who finished keep their places; the rest are ranked by the cards they hold.
 function finish(game) {
+  rank(game);
   const done = finished(game).length;
   const rest = game.players.filter((p) => !p.place).sort((a, b) => Boolean(a.left) - Boolean(b.left) || a.hand.length - b.hand.length);
   rest.forEach((p, i) => {
@@ -192,11 +215,12 @@ function finish(game) {
   note(game, `${game.winner} ${winners.length > 1 ? 'win' : 'wins'}!`, 'good');
 }
 
-// Over once the places are filled, or only one player is left to fill them.
-function endIfDecided(game) {
+// Over once the places are filled, or only one player is left to fill them, and the round has been played out.
+function endIfDecided(game, turnOver = false) {
   const done = finished(game).length;
   const unplaced = game.players.length - done;
   if (done < PLACES && unplaced > 1 && !(done && playing(game).length < 2)) return false;
+  if (owed(game, turnOver)) return false;
   finish(game);
   return true;
 }
@@ -214,9 +238,14 @@ function countMiss(game, random) {
   }
 }
 
+// Passes the turn on, unless that was the last one needed to settle the places.
+function endTurn(game) {
+  if (!endIfDecided(game, true)) nextTurn(game);
+}
+
 function miss(game, random) {
   countMiss(game, random);
-  nextTurn(game);
+  endTurn(game);
 }
 
 // The card for passing, or for being out of time or skipped. Someone who was just given one gets no second.
@@ -245,7 +274,7 @@ export function settle(game, random = Math.random) {
   for (let tries = 0; game.phase === 'playing'; tries++) {
     const player = game.players[game.turn];
     player.notice = null;
-    if (!game.autoDraw || playing(game).length < 2 || canMatch(game, player)) return;
+    if (!game.autoDraw || alone(game) || canMatch(game, player)) return;
     const nobody = !playing(game).some((p) => canMatch(game, p));
     if (nobody && swapMiddle(game, random)) continue;
     const middle = CAST[game.pile.at(-1)].name;
@@ -282,13 +311,13 @@ const FROZEN_MS = 12000;
 const GRACE_MS = 1500; // for a move that is still on its way
 export const FORFEIT_MS = 120000; // how long the last player waits for those who left before the game is theirs
 // One player is left at the table, and somebody chose to leave rather than being removed.
-const forfeiting = (game) => game.phase === 'playing' && playing(game).length === 1
+const forfeiting = (game) => game.phase === 'playing' && playing(game).length === 1 && alone(game)
   && game.players.some((p) => p.left && !p.place && !p.removed);
 export function tick(game, now = Date.now(), random = Math.random) {
   if (game.phase !== 'playing' || game.clockAt == null) return false;
   const gap = now - game.clockAt;
   game.clockAt = now;
-  if (gap > FROZEN_MS || gap < 0 || playing(game).length < 2) {
+  if (gap > FROZEN_MS || gap < 0 || alone(game)) {
     game.turnEndsAt += gap;
     game.gameEndsAt += gap;
     game.turnStartedAt += gap;
@@ -381,11 +410,11 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   game.misses = 0;
   note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${film}.`, 'good');
   if (!player.hand.length) {
-    player.place = finished(game).length + 1;
-    note(game, `${player.name} finished ${ordinal(player.place)}!`, 'good');
-    if (endIfDecided(game)) return null;
+    player.place = 1; // rank() puts it right
+    rank(game);
+    note(game, `${player.name} is out of cards in ${player.turns} ${player.turns === 1 ? 'turn' : 'turns'}: ${ordinal(player.place)}!`, 'good');
   }
-  nextTurn(game);
+  endTurn(game);
   settle(game, random);
   return null;
 }
@@ -417,7 +446,7 @@ export function skip(game, turnNo, random = Math.random, away = true) {
 export function backToLobby(game) {
   Object.assign(game, { phase: 'lobby', deck: [], pile: [], usedMovies: [], log: [], winner: null, misses: 0 });
   game.players = active(game);
-  game.players.forEach((p) => { p.hand = []; p.hint = null; p.hints = 0; p.place = null; p.notice = null; p.ready = false; });
+  game.players.forEach((p) => { p.hand = []; p.hint = null; p.hints = 0; p.turns = 0; p.place = null; p.notice = null; p.ready = false; });
   game.dealAt = null;
 }
 
@@ -491,7 +520,7 @@ export function viewFor(game, id, online = () => true) {
     turnNo: game.turnNo,
     middle: game.pile.at(-1) ?? null,
     hand: me < 0 ? [] : game.players[me].hand,
-    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: !game.screen && i === 0, wins: p.wins || 0, place: p.place || null, ready: Boolean(p.ready) })),
+    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: !game.screen && i === 0, wins: p.wins || 0, place: p.place || null, ready: Boolean(p.ready), turns: p.turns || 0, hints: p.hints || 0 })),
     dealing: !running && Boolean(game.dealAt),
     options: game.options || null,
     optionsBy: game.optionsBy || null, // who changed them last

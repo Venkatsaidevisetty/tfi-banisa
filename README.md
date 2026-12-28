@@ -14,6 +14,7 @@ Play: https://subhash928.github.io/tfi-banisa/
 - None of your cards can match? You draw one automatically, and play it if it matches.
   If nobody at the table can match, a new middle card turns up instead and nobody draws.
 - Each movie works once per game, unless the host allows repeats.
+- Players who empty their hand are ranked by fewest turns taken, then fewest hints, so the round is played out.
 - The game goes on until 1st, 2nd and 3rd place are decided.
 - Leave and you can come back to your hand, with a card added for each turn you missed. If only one player is left for 2 minutes, they win.
 - Before dealing, the host can choose a preset, Custom or No limit for each timer.
