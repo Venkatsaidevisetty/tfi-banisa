@@ -187,6 +187,7 @@ try {
   }
   for (const page of pages) await page.waitForSelector('.over');
   await shot(host, 'winner');
+  assert.equal(await host.locator('.over #tamil').isVisible(), true, 'no settings between games');
   await peek.waitForSelector('.cast-entry'); // and open again once it is over
   await peek.close();
   assert.equal(lost, 1, 'no guest move was dropped, so resending was not tested');
@@ -266,6 +267,8 @@ try {
   // A big screen can run the room without playing: it has no cards, and two phones are enough.
   const tv = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
   tv.on('pageerror', (e) => errors.push(e.message));
+  // As in a background tab, the screen's own timers hardly run.
+  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, Math.max(ms, 60000)); });
   await tv.goto('http://127.0.0.1:8884/');
   await tv.click('#big-screen');
   await tv.waitForSelector('.lobby.board .qr svg');
@@ -281,6 +284,9 @@ try {
   assert.equal(await tv.locator('.players li').count(), 2);
   await shot(tv, 'screen-lobby');
   // Ready from the phones deals the cards; changing your mind stops the countdown.
+  for (const id of ['#hand-size', '#turn-seconds', '#game-minutes', '#reuse', '#tamil', '#ready']) {
+    assert.equal(await phones[0].locator(id).isVisible(), true, `${id} is missing from the ready screen`);
+  }
   // With a screen as host, a phone changes the settings and everyone sees it. A change takes Ready back.
   await phones[0].click('#ready');
   await tv.waitForSelector('text=1 of 2 ready');
@@ -373,6 +379,23 @@ try {
   await tv.waitForFunction((was) => document.querySelector('.last').textContent !== was, beforePass);
   await phones.find((p) => p !== mover).waitForSelector('.emote-quick .emote-pick'); // easy to react to
   await shot(phones.find((p) => p !== mover), 'emote-quick');
+  // The clock on a phone runs down and stays down, also through the screen sleeping and reconnecting mid-turn.
+  const left = async () => { const [m, s] = (await phones[0].textContent('.turn-clock')).split(':').map(Number); return m * 60 + s; };
+  const screenIs = (state) => tv.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await phones[0].waitForTimeout(1500);
+  const first = await left();
+  await phones[0].waitForTimeout(7000);
+  const later = await left();
+  assert.ok(first - later >= 5, `the clock went from ${first} to ${later} in 7 seconds`);
+  await screenIs('hidden');
+  await tv.waitForTimeout(3500);
+  await screenIs('visible');
+  await phones[0].waitForTimeout(6000);
+  const third = await left();
+  assert.ok(later - third >= 6 && later - third <= 14, `after reconnecting the clock went from ${later} to ${third}`);
   await tv.reload();
   await tv.waitForSelector('.table.board .middle .card');
 

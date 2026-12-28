@@ -114,6 +114,20 @@ function watchOffline(client, onOffline) {
   };
 }
 
+// Browsers slow a background tab's timers to as little as once a minute, but not a worker's.
+// Without this the game clock stands still whenever the host's window is behind another one.
+function every(ms, run) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Number(ms)})`], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    worker.onmessage = run;
+    return () => { worker.terminate(); URL.revokeObjectURL(url); };
+  } catch {
+    const timer = setInterval(run, ms);
+    return () => clearInterval(timer);
+  }
+}
+
 // Only one tab may run a room. The newest one wins, so a reload never locks you out.
 function holdRoom(code, onTaken) {
   if (!navigator.locks) return () => {};
@@ -191,10 +205,17 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     } else broadcast();
   }
 
+  function catchUp() {
+    if (!client.connected) return; // nobody draws cards while the host is offline
+    const dealt = engine.readyTick(game);
+    if (engine.tick(game) || dealt) broadcast();
+  }
+
   listen(client, `${base}/host`, (message) => {
     const from = message.id;
     if (typeof from !== 'string' || !/^[A-Z0-9]{20}$/.test(from) || from === id) return;
     seen.set(from, Date.now());
+    catchUp(); // so that nobody is ever sent an old clock
     const known = game.players.some((p) => p.id === from);
     if (message.type === 'leave') {
       if (known) { engine.removePlayer(game, from); broadcast(); }
@@ -212,12 +233,8 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
   });
   client.on('connect', broadcast);
   engine.tick(game); // a reload stops the clock for as long as it took
-  const timer = setInterval(broadcast, PING_MS);
-  const clock = setInterval(() => {
-    if (!client.connected) return; // nobody can play, so the engine's clock stands still
-    const dealt = engine.readyTick(game);
-    if (engine.tick(game) || dealt) broadcast();
-  }, 1000);
+  const stopPings = every(PING_MS, broadcast);
+  const stopClock = every(1000, catchUp);
   broadcast();
   const sleep = keepAwake();
   const unwatch = watchOffline(client, (offline) => onStatus(offline ? 'offline' : ''));
@@ -225,8 +242,8 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     sleep();
     unwatch();
     unlock();
-    clearInterval(timer);
-    clearInterval(clock);
+    stopPings();
+    stopClock();
   };
   const unlock = holdRoom(game.code, () => {
     stop();

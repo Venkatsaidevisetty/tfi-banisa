@@ -231,7 +231,9 @@ export function settle(game, random = Math.random) {
 
 // The host calls this about once a second. Returns whether the game changed.
 // Time stands still while the host's phone is asleep, or when nobody else is there.
-const FROZEN_MS = 5000;
+// A gap longer than this means the host was asleep. It is well above the players' ping interval, because a
+// background tab may only be woken by their pings.
+const FROZEN_MS = 12000;
 const GRACE_MS = 1500; // for a move that is still on its way
 export function tick(game, now = Date.now(), random = Math.random) {
   if (game.phase !== 'playing' || game.clockAt == null) return false;

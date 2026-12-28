@@ -382,7 +382,7 @@ function settingsFields() {
 }
 
 // Kept between redraws, so that it stays open while it is being used.
-const nextSettings = h('details', { class: 'next-settings' });
+const nextSettings = h('details', { class: 'next-settings', open: true });
 function settingsBox() {
   nextSettings.replaceChildren(h('summary', {}, 'Settings for the next game'),
     h('form', { class: 'panel', onsubmit: (e) => e.preventDefault() }, settingsFields().flat().filter(Boolean)));
@@ -618,7 +618,7 @@ function over() {
     emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
-    view.screen && settingsBox(),
+    canSet() && settingsBox(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
     h('button', { class: 'link', onclick: leave }, 'Leave room'),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
