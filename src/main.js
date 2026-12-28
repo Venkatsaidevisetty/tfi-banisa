@@ -520,19 +520,50 @@ function table() {
     h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
 }
 
+const CROWN = '<svg viewBox="0 0 48 34"><path d="M4 30L1 8L14 17L24 2L34 17L47 8L44 30Z"/></svg>';
+
+// Kept while the ranking stays the same, so that a redraw does not interrupt its entrance.
+let stand = { key: '', nodes: [] };
+
+function podium(ranked) {
+  const key = JSON.stringify([view.code, view.turnNo, ranked.map(({ p, i }) => [i, p.name, p.place])]);
+  if (stand.key !== key) {
+    const top = ranked.filter(({ p }) => p.place && p.place <= PLACES).slice(0, 5); // ties can add a step or two
+    const steps = top.map(({ p, i }) => {
+      const crown = h('div', { class: 'crown' });
+      if (p.place === 1) crown.innerHTML = CROWN;
+      return h('li', { class: 'podium-step', 'data-place': p.place },
+        crown, h('span', { class: 'podium-name', 'data-seat': i }, i === view.me ? 'You' : p.name), h('div', { class: 'podium-block' }, h('b', {}, ordinal(p.place))));
+    });
+    // Second place stands on the left, first in the centre and third on the right.
+    stand = {
+      key,
+      nodes: [
+        h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
+        h('ol', { class: 'podium', 'aria-label': 'Podium' }, [steps[1], steps[0], ...steps.slice(2)].filter(Boolean)),
+      ],
+    };
+  }
+  return stand.nodes;
+}
+
+const overScreen = h('section', { class: 'screen over' });
+
 function over() {
-  return h('section', { class: 'screen over' },
-    h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
-    view.middle && createCard(CAST[view.middle]),
-    h('ul', { class: 'players' }, [...view.players].sort((a, b) => (a.place || 99) - (b.place || 99)).map((p) => h('li', { 'data-seat': view.players.indexOf(p) },
-      h('span', {}, p.place <= PLACES ? `${['🥇', '🥈', '🥉'][p.place - 1]} ${ordinal(p.place)} · ${p.name}` : p.name),
-      h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p)), p.ready && h('small', { class: 'is-ready' }, 'Ready ✓')))),
-    h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
+  const ranked = view.players.map((p, i) => ({ p, i })).sort((a, b) => (a.p.place || 99) - (b.p.place || 99));
+  overScreen.classList.toggle('board', isHost() && Boolean(view.screen));
+  return place(overScreen,
+    ...podium(ranked),
+    h('ol', { class: 'players', 'aria-label': 'Full ranking' }, ranked.map(({ p, i }) => h('li', { class: i === view.me ? 'me' : '', 'data-seat': i },
+      h('strong', {}, p.place ? ordinal(p.place) : '–'), h('span', {}, i === view.me ? `${p.name} (you)` : p.name),
+      p.ready && h('small', { class: 'is-ready' }, 'Ready ✓'),
+      h('small', {}, p.left ? 'left' : p.cards ? `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left` : 'no cards left'), h('b', {}, wins(p))))),
     emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
-    h('button', { class: 'link', onclick: leave }, 'Leave room'));
+    h('button', { class: 'link', onclick: leave }, 'Leave room'),
+    h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
 }
 
 const STATUS = {
