@@ -30,7 +30,7 @@ Thuppakki|2012|Thuppakki|kajal vijay|Thuppaki;Thupaki;Thupakki
 Vaarasudu|2023|Varisu|rashmika prakash muralis jayasudha srikanth vijay|Varisu
 Vettaiyan|2024|Vettaiyan|rana raoramesh rajini|
 Beast|2022|Beast_(2022_Indian_film)|pooja vijay|
-Ponniyin Selvan: I|2022|Ponniyin_Selvan:_I|chiru rana trisha prakash nassar karthi vikram aish|Ponniyin Selvan;PS1
+Ponniyin Selvan: I|2022|Ponniyin_Selvan:_I|trisha prakash nassar karthi vikram aish|Ponniyin Selvan;PS1
 Jodhaa Akbar|2008|Jodhaa_Akbar|sonu aish|Jodha-Akbar
 Major|2022|Major_(film)|prakash muralis|
 Robo|2010|Enthiran|rajini aish|Enthiran;Endhiran;Robot

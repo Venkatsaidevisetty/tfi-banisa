@@ -49,7 +49,7 @@ ALWAYS = {
 NEVER = {
     ('Mahanati', 'charan'),  # a child actor with the same name
     ('Baadshah (2013 film)', 'mahesh'),  # narrator
-    ('Ponniyin Selvan: I', 'kamal'), ('Ayalaan', 'siddharth'),  # voices only
+    ('Ayalaan', 'siddharth'),  # voice only
     ('Youth (2005 film)', 'vikram'), ('Grahanam', 'suriya'),  # other actors with the same name
     ('Kabzaa (2023 film)', 'chiru'), ('Ko (film)', 'karthi'),  # other actors with a similar name
     ('Indian 2', 'kajal'),  # seen only in a preview of the next film
@@ -296,7 +296,8 @@ def read_cast(page, text):
         names = re.split(r',|\band\b|&|\x00|/', WIKILINK.sub('\x00', actor).replace("'''", '').replace("''", ''))
         maybe = {NAME[letters(n)] for n in names if letters(n) in NAME} - sure
         sure |= {i for i in maybe if i not in COMMON or i in OTHER[page] or i in linked(text)}
-        if ABSENT.search(DUBBED.sub('', WIKILINK.sub(lambda w: w[2] or w[1], line))):
+        shown = WIKILINK.sub(lambda w: w[2] or w[1], line)
+        if 'narration' in shown or ABSENT.search(DUBBED.sub('', shown)):
             sure = {i for i in sure if (page, i) in ALWAYS}
         cast |= sure
     return {i for i in cast if (page, i) not in NEVER}
