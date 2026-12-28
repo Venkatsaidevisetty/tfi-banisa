@@ -14,7 +14,7 @@ import { CAST, CAST_IDS } from './cast.js';
 import { castList, castClosed } from './cast-list.js';
 import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { MOVIES } from './movies.js';
-import { suggestTitles, shownTitle } from './match.js';
+import { shownTitle } from './match.js';
 import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
 import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
@@ -221,7 +221,7 @@ function home() {
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
         h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card. When the game time is up, places go to the fewest cards.'),
-        h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. A title it does not know costs nothing.`))),
+        h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
     castLocked()
       ? h('p', { class: 'hint cast-closed' }, CLOSED)
       : h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
@@ -363,7 +363,6 @@ function moveForm() {
 }
 
 function buildMoveForm() {
-  const list = h('ul', { class: 'suggestions' });
   const input = h('input', { id: 'movie', placeholder: 'Movie with both of them', 'aria-label': 'Movie with both of them', value: draft,
     autocomplete: 'off', autocorrect: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'go' });
   const play = h('button', { class: 'primary', type: 'submit', id: 'play' }, 'Play');
@@ -372,17 +371,8 @@ function buildMoveForm() {
     if (!draft.trim()) return toast('Name the movie.');
     act(() => session.play(view.turnNo, selected, draft));
   };
-  const suggest = () => {
-    // A name counts as used only when every film of that name has been.
-    const spent = (name) => {
-      const films = MOVIES.filter((m) => shownTitle(m) === name);
-      return films.every((m) => view.used.includes(m.title));
-    };
-    list.replaceChildren(...suggestTitles(draft).map((name) => h('li', {},
-      h('button', { type: 'button', onclick: () => { draft = name; input.value = name; list.replaceChildren(); } }, `${name}${spent(name) ? ' · already used' : ''}`))));
-  };
-  input.addEventListener('input', () => { draft = input.value; suggest(); });
-  const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play), list);
+  input.addEventListener('input', () => { draft = input.value; });
+  const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play));
   return { element, play };
 }
 

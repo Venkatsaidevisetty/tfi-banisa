@@ -236,6 +236,7 @@ try {
   for (const p of [host, ravi, other]) if (await p.locator('#pass').count()) turn = p;
   await turn.click('.hand .card');
   await turn.keyboard.type('Zzfilm');
+  assert.equal(await turn.locator('.move li, .move datalist').count(), 0, 'the movie box offers titles');
   await turn.keyboard.press('Enter');
   await turn.waitForSelector('#toast:not([hidden])');
   await turn.waitForSelector('#play:not([disabled])');

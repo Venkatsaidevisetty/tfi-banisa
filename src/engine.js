@@ -1,7 +1,7 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { MOVIES } from './movies.js';
-import { findMovie, otherFilm, shownTitle } from './match.js';
+import { findMovie, otherFilm, isUnclear, wasCorrected, shownTitle } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
@@ -279,11 +279,15 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   const movie = findMovie(title, [card, middle], game.reuse ? [] : game.usedMovies);
   const other = movie ? null : otherFilm(title);
   if (other) return `We know ${other}, but we do not have two cards from it. Try another film.`;
-  if (!movie) return `"${String(title).slice(0, 60)}" is not in our movie list. Try another film.`;
+  const typed = String(title).trim().slice(0, 40);
+  if (!movie && isUnclear(title)) return `"${typed}" is close to more than one film. Check the spelling. No card drawn.`;
+  if (!movie) return `No film we know is close to "${typed}". Check the spelling or try another. No card drawn.`;
+  // Everyone sees which film the game understood.
+  const film = wasCorrected(title, movie) ? `${shownTitle(movie)} (typed "${typed}")` : shownTitle(movie);
   if (!game.reuse && game.usedMovies.includes(movie.title)) return `${shownTitle(movie)} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
-    note(game, `${player.name} tried ${CAST[card].name} with ${shownTitle(movie)}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
+    note(game, `${player.name} tried ${CAST[card].name} with ${film}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
     miss(game, player, random);
     settle(game, random);
     return null;
@@ -292,7 +296,7 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   game.pile.push(card);
   game.usedMovies.push(movie.title);
   game.misses = 0;
-  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${shownTitle(movie)}.`, 'good');
+  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${film}.`, 'good');
   if (!player.hand.length) {
     player.place = finished(game).length + 1;
     note(game, `${player.name} finished ${ordinal(player.place)}!`, 'good');

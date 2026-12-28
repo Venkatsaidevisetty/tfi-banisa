@@ -13,7 +13,7 @@ const sound = (s) => squash(String(s).toLowerCase().replace(/[a-z]+/g, (word) =>
   .replace(/([a-z])\1/g, '$1');
 
 // Short names that people really use and that no rule would find.
-const SHORT = { OG: 'They Call Him OG', Ega: 'Eega', 'Em Maya Chesave': 'Ye Maaya Chesave' };
+const SHORT = { OG: 'They Call Him OG', Ega: 'Eega', 'Em Maya Chesave': 'Ye Maaya Chesave', Sahoo: 'Saaho' };
 
 const add = (map, key, movie) => {
   if (!key) return;
@@ -40,32 +40,62 @@ MOVIES.forEach((movie) => [movie.title, TELUGU[movie.wiki] || ''].forEach((name)
 parts.forEach((movies, key) => { if (!byName.has(key) && /\D/.test(key)) byName.set(key, movies); });
 
 const names = new Map(MOVIES.map((movie) => [movie, [movie.title, ...movie.aliases, TELUGU[movie.wiki] || ''].filter(Boolean)]));
-const bySound = new Map();
-names.forEach((list, movie) => list.forEach((name) => add(bySound, sound(name), movie)));
 
 const others = new Map(OTHER_FILMS.map((title) => [squash(title), title]));
-const othersBySound = new Map(OTHER_FILMS.map((title) => [sound(title), title]));
 
-// One typo (a wrong, missing, extra or swapped letter).
-function oneEditApart(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  if (a.length === b.length) {
-    return a.slice(i + 1) === b.slice(i + 1)
-      || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+// How many letters are wrong, missing, extra or swapped. Stops counting above max.
+function typos(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    if (Math.min(...row) > max) return max + 1;
+    before = last;
+    last = row;
   }
-  const [long, short] = a.length > b.length ? [a, b] : [b, a];
-  return long.slice(i + 1) === short.slice(i);
+  return last[b.length];
 }
+
+// Short titles sit a letter or two from random words, so they get almost no slack. Long ones get more.
+const slack = (length) => (length < 6 ? 0 : length < 10 ? 1 : length < 14 ? 2 : length < 19 ? 3 : 4);
 
 const digits = (s) => s.replace(/\D/g, '');
 
-function closeTo(map, key) {
-  const close = new Set();
-  // Sequels differ only by a number, so numbers must match exactly.
-  if (key.length >= 6) for (const [name, movies] of map) if (digits(name) === digits(key) && oneEditApart(name, key)) movies.forEach((m) => close.add(m));
-  return [...close];
+// Every name of every film, as it sounds and as it is spelled. "other" films have too few of our cards.
+const everyName = [
+  ...[...byName].map(([plain, movies]) => ({ plain, films: movies })),
+  ...[...names].flatMap(([movie, list]) => list.map((name) => ({ plain: squash(name), heard: sound(name), films: [movie] }))),
+  ...OTHER_FILMS.map((title) => ({ plain: squash(title), heard: sound(title), films: [], other: title })),
+].map((n) => ({ ...n, heard: n.heard ?? sound(n.plain) }));
+
+// The names closest to what was typed, over the whole list. The cards on the table play no part, so
+// a wild guess is never bent towards the right answer.
+function closest(input) {
+  const plain = squash(input);
+  const heard = sound(input);
+  if (heard.length < 3) return []; // "A Aa" has to be typed as it is
+  let best = [Infinity, Infinity];
+  let found = [];
+  for (const name of everyName) {
+    // Sequels differ only by a number, so numbers must match exactly.
+    if (digits(name.heard) !== digits(heard)) continue;
+    const max = slack(name.heard.length);
+    if (name.heard.length < 10 && heard[0] !== name.heard[0]) continue;
+    const off = typos(heard, name.heard, max);
+    if (off > max || off > best[0]) continue;
+    // Equally close by sound: the closer spelling wins.
+    const score = [off, typos(plain, name.plain, 12)];
+    if (score[0] === best[0] && score[1] > best[1]) continue;
+    if (score[0] < best[0] || score[1] < best[1]) found = [];
+    best = score;
+    found.push(name);
+  }
+  return found;
 }
 
 // Finds a film from our list, or the title of another film that has too few of our cards.
@@ -75,48 +105,26 @@ function search(input, cast, used = []) {
   const key = squash(input);
   if (!key) return {};
   // Among films with both cards, one not yet used in this game comes first.
-  const withCast = (movies) => {
+  const pick = (movies) => {
     const fits = movies.filter((m) => cast.length && cast.every((c) => m.cast.includes(c)));
-    return fits.find((m) => !used.includes(m.title)) || fits[0];
+    return fits.find((m) => !used.includes(m.title)) || fits[0] || movies[0];
   };
   const exact = byName.get(key);
-  if (exact) return { movie: withCast(exact) || exact[0] };
+  if (exact) return { movie: pick(exact) };
   if (others.has(key)) return { other: others.get(key) };
-  // A guess between different films is only safe when the cards settle it.
-  const guess = (movies) => withCast(movies) || (new Set(movies.map(bare)).size === 1 ? movies[0] : null);
-  const heard = sound(input);
-  if (heard.length >= 3 && bySound.has(heard)) {
-    const movie = guess(bySound.get(heard));
-    if (movie) return { movie };
-  }
-  if (othersBySound.has(heard)) return { other: othersBySound.get(heard) };
-  const movie = guess(closeTo(byName, key)) || guess(closeTo(bySound, heard));
-  return movie ? { movie } : {};
+  const found = closest(input);
+  const films = [...new Set(found.flatMap((n) => n.films))];
+  const titles = new Set([...films.map(bare), ...found.filter((n) => n.other).map((n) => n.other)]);
+  if (titles.size > 1) return { unclear: true };
+  if (films.length) return { movie: pick(films) };
+  return found.length ? { other: found[0].other } : {};
 }
 export const findMovie = (input, cast = [], used = []) => search(input, cast, used).movie || null;
 export const otherFilm = (input) => search(input, []).other?.replace(/ \(\d{4}\)$/, '') || null;
+// Two different films are equally close to what was typed.
+export const isUnclear = (input) => Boolean(search(input, []).unclear);
+// Whether the game had to work out which film was meant.
+export const wasCorrected = (input, movie) => squash(input) !== squash(movie.title) && squash(input) !== squash(bare(movie));
 
 // The name as players see it. No year is ever shown: it gives answers away.
 export const shownTitle = bare;
-
-// Suggestions cannot be searched by year either, so it is dropped from every name they look through.
-const undated = (name, year) => name.replace(new RegExp(`\\s*(\\(\\d{4}\\)|\\b${year})$`), '') || name;
-const keys = MOVIES.map((movie) => {
-  const list = names.get(movie).map((name) => undated(name, movie.year));
-  return { movie, plain: list.map(squash), sounds: list.map(sound) };
-});
-export function suggestTitles(input, limit = 6) {
-  const key = squash(input);
-  if (key.length < 2) return [];
-  const heard = sound(input);
-  const found = [[], [], []];
-  for (const { movie, plain, sounds } of keys) {
-    if (plain.some((n) => n.startsWith(key))) found[0].push(movie);
-    else if (heard.length > 2 && sounds.some((n) => n.startsWith(heard))) found[1].push(movie);
-    else if (plain.some((n) => n.includes(key))) found[2].push(movie);
-  }
-  // Films that share a name are offered once; the cards decide which one is meant.
-  const offered = new Map();
-  for (const movie of found.flat()) if (!offered.has(bare(movie))) offered.set(bare(movie), movie);
-  return [...offered.keys()].slice(0, limit);
-}
