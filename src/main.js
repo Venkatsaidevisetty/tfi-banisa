@@ -11,8 +11,8 @@ import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
 import { castList } from './cast-list.js';
 import { MOVIES } from './movies.js';
-import { suggestTitles, titleWithYear } from './match.js';
-import { HAND_SIZES, PLACES, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
+import { suggestTitles, shownTitle } from './match.js';
+import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
 import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
@@ -204,7 +204,7 @@ function home() {
         h('li', {}, 'Everyone gets a hand of TFI cast cards. One card sits in the middle.'),
         h('li', {}, 'On your turn, pick a card and name a movie that has both that person and the middle one.'),
         h('li', {}, 'Right: your card becomes the new middle card. Wrong: you draw a card.'),
-        h('li', {}, 'No idea? Take a hint, or pass and draw. If a whole round misses, a new middle card turns up.'),
+        h('li', {}, 'No idea? Take a hint, or pass and draw. Every third hint you take adds a card to your hand. If a whole round misses, a new middle card turns up.'),
         h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
@@ -311,8 +311,13 @@ function buildMoveForm() {
     act(() => session.play(view.turnNo, selected, draft));
   };
   const suggest = () => {
-    list.replaceChildren(...suggestTitles(draft).map((m) => h('li', {},
-      h('button', { type: 'button', onclick: () => { draft = m.title; input.value = m.title; list.replaceChildren(); } }, `${titleWithYear(m)}${view.used.includes(m.title) ? ' · already used' : ''}`))));
+    // A name counts as used only when every film of that name has been.
+    const spent = (name) => {
+      const films = MOVIES.filter((m) => shownTitle(m) === name);
+      return films.every((m) => view.used.includes(m.title));
+    };
+    list.replaceChildren(...suggestTitles(draft).map((name) => h('li', {},
+      h('button', { type: 'button', onclick: () => { draft = name; input.value = name; list.replaceChildren(); } }, `${name}${spent(name) ? ' · already used' : ''}`))));
   };
   input.addEventListener('input', () => { draft = input.value; suggest(); });
   const element = h('form', { class: 'move', onsubmit: (e) => { e.preventDefault(); submit(); } }, h('div', { class: 'row' }, input, play), list);
@@ -382,6 +387,17 @@ function hand() {
   }));
 }
 
+// The button fills by a third with each hint. Full means that hint drew a card.
+function hintButton(busy) {
+  // Just after a third hint the button stays full until the next turn.
+  const filled = view.hints % HINTS_PER_CARD || (view.canHint ? 0 : Math.min(view.hints, HINTS_PER_CARD));
+  const costs = view.canHint ? filled === HINTS_PER_CARD - 1 : filled === HINTS_PER_CARD;
+  return h('button', { type: 'button', id: 'hint', disabled: busy || !view.canHint,
+    style: `--fill: ${Math.round((filled / HINTS_PER_CARD) * 100)}%`,
+    'aria-label': `Hint. ${filled} of ${HINTS_PER_CARD} used. Every third hint adds a card.`,
+    onclick: () => act(() => session.hint(view.turnNo)) }, costs ? 'Hint +1 card' : 'Hint');
+}
+
 function table() {
   const mine = view.turn === view.me;
   const amHost = view.me === 0;
@@ -403,7 +419,7 @@ function table() {
     h('div', { class: 'turn-row' },
       h('h2', { class: mine ? 'your-turn' : '' }, mine ? (picking ? 'Your turn' : 'Your turn: pick a card') : `${current.name}'s turn${current.online ? '' : ' (away)'}`),
       mine && h('button', { type: 'button', id: 'pass', disabled: busy, onclick: () => act(() => session.pass(view.turnNo)) }, view.drew ? 'Pass' : 'Pass and draw'),
-      mine && view.canHint && h('button', { type: 'button', id: 'hint', disabled: busy, onclick: () => act(() => session.hint(view.turnNo)) }, 'Hint'),
+      mine && hintButton(busy),
       view.turnSeconds > 0 && turnClock),
     view.notice && h('p', { class: 'hint-text notice', role: 'status' }, view.notice),
     view.players[view.me]?.place && h('p', { class: 'hint-text' }, `You finished ${ordinal(view.players[view.me].place)}. The others are playing for the remaining places.`),

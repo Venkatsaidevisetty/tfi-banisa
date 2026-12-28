@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
-import { findMovie, otherFilm, titleWithYear } from '../src/match.js';
+import { findMovie, otherFilm, titleWithYear, shownTitle, suggestTitles } from '../src/match.js';
 import * as engine from '../src/engine.js';
 
 test('movie data is consistent', () => {
@@ -432,4 +432,41 @@ test('whole games with automatic draws always end and keep every card', () => {
     assert.equal(places[0], 1);
     assert.ok(places.every(Boolean));
   }
+});
+
+test('every third hint adds a card, counted afresh each game', () => {
+  const game = room();
+  rig(game, 'mahesh', ['pk', 'sam']);
+  const player = game.players[0];
+  for (let n = 1; n <= 6; n++) {
+    game.turn = 0;
+    game.turnNo++;
+    const held = player.hand.length;
+    assert.equal(engine.hint(game, 'a', game.turnNo), null);
+    assert.equal(player.hand.length - held, n % 3 === 0 ? 1 : 0, `hint ${n}`);
+    assert.equal(engine.viewFor(game, 'a').hints, n);
+  }
+  engine.start(game);
+  assert.equal(engine.viewFor(game, 'a').hints, 0);
+});
+
+test('suggestions have no years and offer a shared name once', () => {
+  for (const typed of ['kus', 'puli', 'darling', 'don', 'super']) {
+    const names = suggestTitles(typed, 20);
+    assert.ok(names.every((n) => !/\(\d{4}\)/.test(n)), typed);
+    assert.equal(new Set(names).size, names.length, typed);
+  }
+  assert.ok(suggestTitles('kushi').includes('Kushi'));
+  for (const movie of MOVIES) assert.ok(findMovie(shownTitle(movie), movie.cast), movie.title);
+});
+
+test('a shared name picks the film with both cards, and each film still works once', () => {
+  const old = findMovie('Kushi', ['pk']);
+  const recent = findMovie('Kushi', ['vd', 'sam']);
+  assert.notEqual(old, recent);
+  const game = room();
+  rig(game, 'sam', ['vd', 'pk']);
+  game.usedMovies = [old.title];
+  assert.equal(engine.play(game, 'a', game.turnNo, 'vd', 'Kushi'), null);
+  assert.deepEqual(game.usedMovies, [old.title, recent.title]);
 });

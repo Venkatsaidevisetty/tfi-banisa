@@ -189,3 +189,5 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .lobby .panel label:not(.check){display:flex;align-items:center;justify-content:space-between;text-align:left}
 .lobby .panel select{min-width:150px}
 .lobby .panel input[type=number]{width:150px;margin-left:8px}
+#hint{white-space:nowrap;background:linear-gradient(90deg,#f29d1f var(--fill),var(--stock) var(--fill))}
+#hint:disabled{background:linear-gradient(90deg,#f29d1f var(--fill),#d9a3a8 var(--fill))}

@@ -1,7 +1,7 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { MOVIES } from './movies.js';
-import { findMovie, otherFilm, titleWithYear } from './match.js';
+import { findMovie, otherFilm, titleWithYear, shownTitle } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
@@ -9,6 +9,7 @@ export const TURN_SECONDS = [0, 30, 60, 90]; // 0 is no limit
 export const GAME_MINUTES = [0, 10, 20, 30];
 export const MAX_TURN_SECONDS = 600;
 export const MAX_GAME_MINUTES = 180;
+export const HINTS_PER_CARD = 3; // every third hint a player takes adds a card to their hand
 export const PLACES = 3; // the game goes on until this many players have finished
 
 const validLimit = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -94,7 +95,7 @@ export function start(game, handSize = game.handSize, random = Math.random, reus
   // Open on a star with plenty of films, so the first turn is playable.
   const first = deck.find(goodOpener);
   deck = deck.filter((id) => id !== first);
-  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.place = null; p.notice = null; });
+  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.hints = 0; p.place = null; p.notice = null; });
   Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null, drewTurn: null,
     clockAt: now, turnEndsAt: now + game.turnSeconds * 1000, gameEndsAt: now + game.gameMinutes * 60000 });
   note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.tamil ? ' Tamil stars are in the deck.' : ''}${game.reuse ? ' Movies can be used again.' : ''}`);
@@ -232,7 +233,7 @@ export function tick(game, now = Date.now(), random = Math.random) {
 }
 
 // Once each turn, a player can ask which card to play. Only they see the answer.
-export function hint(game, id, turnNo) {
+export function hint(game, id, turnNo, random = Math.random) {
   const error = turnError(game, id, turnNo);
   if (error) return error;
   const player = game.players[game.turn];
@@ -245,7 +246,13 @@ export function hint(game, id, turnNo) {
   player.hint = { turnNo, card: card || null, text: movie
     ? `Hint: play ${CAST[card].name}. The film is from ${movie.year} and starts with "${movie.title[0]}".`
     : 'Hint: none of your cards can match this one. Pass and draw.' };
-  note(game, `${player.name} used a hint.`);
+  player.hints = (player.hints || 0) + 1;
+  const held = player.hand.length;
+  if (player.hints % HINTS_PER_CARD === 0) draw(game, player, random);
+  if (player.hand.length > held) {
+    player.hint.text += ` That was your ${ordinal(player.hints)} hint, so you drew a card.`;
+    note(game, `${player.name} used a ${ordinal(player.hints)} hint and drew a card.`);
+  } else note(game, `${player.name} used a hint.`);
   return null;
 }
 
@@ -263,11 +270,11 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   const player = game.players[game.turn];
   if (!player.hand.includes(card)) return 'You do not hold that card.';
   const middle = game.pile.at(-1);
-  const movie = findMovie(title, [card, middle]);
+  const movie = findMovie(title, [card, middle], game.reuse ? [] : game.usedMovies);
   const other = movie ? null : otherFilm(title);
   if (other) return `We know ${other}, but we do not have two cards from it. Try another film.`;
   if (!movie) return `"${String(title).slice(0, 60)}" is not in our movie list. Try another film.`;
-  if (!game.reuse && game.usedMovies.includes(movie.title)) return `${movie.title} was already used in this game.`;
+  if (!game.reuse && game.usedMovies.includes(movie.title)) return `${shownTitle(movie)} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
     note(game, `${player.name} tried ${CAST[card].name} with ${movie.title}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
@@ -314,7 +321,7 @@ export function skip(game, turnNo, random = Math.random) {
 export function backToLobby(game) {
   Object.assign(game, { phase: 'lobby', deck: [], pile: [], usedMovies: [], log: [], winner: null, misses: 0 });
   game.players = active(game);
-  game.players.forEach((p) => { p.hand = []; p.hint = null; p.place = null; p.notice = null; });
+  game.players.forEach((p) => { p.hand = []; p.hint = null; p.hints = 0; p.place = null; p.notice = null; });
 }
 
 // What one player may see: their own hand, and only card counts for the others.
@@ -337,6 +344,7 @@ export function viewFor(game, id, online = () => true) {
     used: game.reuse ? [] : game.usedMovies,
     hint: myHint?.turnNo === game.turnNo ? { card: myHint.card, text: myHint.text } : null,
     canHint: running && myHint?.turnNo !== game.turnNo,
+    hints: game.players[me]?.hints || 0,
     drew: running && me === game.turn && game.drewTurn === game.turnNo,
     notice: game.players[me]?.notice ?? null,
     turnSeconds: game.turnSeconds || 0,

@@ -22,9 +22,13 @@ const add = (map, key, movie) => {
 };
 const beforeColon = (title) => (title.includes(':') ? title.split(':')[0] : '');
 
+const bare = (movie) => movie.title.replace(/ \(\d{4}\)$/, '');
+
 const byName = new Map();
 // Titles first, so that another film's second name never hides a title.
 MOVIES.forEach((movie) => [movie.title, TELUGU[movie.wiki] || ''].forEach((name) => add(byName, squash(name), movie)));
+// "Kushi" finds every film of that name.
+MOVIES.forEach((movie) => add(byName, squash(bare(movie)), movie));
 MOVIES.forEach((movie) => movie.aliases.forEach((name) => add(byName, squash(name), movie)));
 Object.entries(SHORT).forEach(([name, title]) => {
   const movie = byName.get(squash(title))?.[0];
@@ -55,7 +59,6 @@ function oneEditApart(a, b) {
   return long.slice(i + 1) === short.slice(i);
 }
 
-const bare = (movie) => movie.title.replace(/ \(\d{4}\)$/, '');
 const digits = (s) => s.replace(/\D/g, '');
 
 function closeTo(map, key) {
@@ -68,10 +71,14 @@ function closeTo(map, key) {
 // Finds a film from our list, or the title of another film that has too few of our cards.
 // Some films share a title, such as Kushi (2001) and Kushi (2023). Pass the cast being
 // matched to get the film that has them; otherwise the more popular film is returned.
-function search(input, cast) {
+function search(input, cast, used = []) {
   const key = squash(input);
   if (!key) return {};
-  const withCast = (movies) => movies.find((m) => cast.length && cast.every((c) => m.cast.includes(c)));
+  // Among films with both cards, one not yet used in this game comes first.
+  const withCast = (movies) => {
+    const fits = movies.filter((m) => cast.length && cast.every((c) => m.cast.includes(c)));
+    return fits.find((m) => !used.includes(m.title)) || fits[0];
+  };
   const exact = byName.get(key);
   if (exact) return { movie: withCast(exact) || exact[0] };
   if (others.has(key)) return { other: others.get(key) };
@@ -86,8 +93,11 @@ function search(input, cast) {
   const movie = guess(closeTo(byName, key)) || guess(closeTo(bySound, heard));
   return movie ? { movie } : {};
 }
-export const findMovie = (input, cast = []) => search(input, cast).movie || null;
+export const findMovie = (input, cast = [], used = []) => search(input, cast, used).movie || null;
 export const otherFilm = (input) => search(input, []).other || null;
+
+// The name as players see it while typing: no year.
+export const shownTitle = bare;
 
 // Films that share a title already carry the year in it.
 export const titleWithYear = (movie) => (/ \(\d{4}\)$/.test(movie.title) ? movie.title : `${movie.title} (${movie.year})`);
@@ -103,5 +113,8 @@ export function suggestTitles(input, limit = 6) {
     else if (heard.length > 2 && sounds.some((n) => n.startsWith(heard))) found[1].push(movie);
     else if (plain.some((n) => n.includes(key))) found[2].push(movie);
   }
-  return found.flat().slice(0, limit);
+  // Films that share a name are offered once; the cards decide which one is meant.
+  const offered = new Map();
+  for (const movie of found.flat()) if (!offered.has(bare(movie))) offered.set(bare(movie), movie);
+  return [...offered.keys()].slice(0, limit);
 }
