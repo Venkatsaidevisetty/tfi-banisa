@@ -44,4 +44,5 @@ Movies and casts are in `src/movies.js`, taken from the Cast sections of English
     node test/e2e.js      # full three-player game in Chrome (BROWSER=webkit for Safari's engine)
     node test/connect.js  # rooms of 2 to 8, reloads, lost signal, sleeping phones (BROWSER=webkit too)
     python3 scripts/build_titles.py   # after src/movies.js changes
+    python3 scripts/build_credits.py  # after src/movies.js changes: directors and music, for the hints
     scripts/deploy.sh     # publish to GitHub Pages
