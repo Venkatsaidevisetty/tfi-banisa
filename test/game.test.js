@@ -566,3 +566,75 @@ test('other common spellings and short names find the film', () => {
     ['Venki', 'Venky'], ['Evadu', 'Yevadu'], ['Warrior', 'The Warriorr'], ['SVP', 'Sarkaru Vaari Paata'], ['SLN', 'Sarileru Neekevvaru'],
   ]) assert.equal(findMovie(typed)?.title, title, typed);
 });
+
+test('changing a setting takes Ready back, and settings are fixed during a game', () => {
+  const game = room();
+  game.players.forEach((p) => engine.setReady(game, p.id, true));
+  engine.setOptions(game, { tamil: true, handSize: 99, junk: 1 });
+  assert.equal(game.options.tamil, true);
+  assert.equal(game.options.handSize, 5);
+  assert.ok(game.players.every((p) => !p.ready));
+  engine.start(game);
+  engine.setOptions(game, { tamil: false });
+  assert.equal(game.options.tamil, true);
+});
+
+const share = (a, b) => MOVIES.some((m) => m.cast.includes(a) && m.cast.includes(b));
+const regular = engine.deckIds(false);
+
+test('when nobody can match the middle card, a new one turns up and nobody draws', () => {
+  const strangers = regular.filter((id) => id !== 'mahesh' && !share(id, 'mahesh')).slice(0, 2);
+  const useless = regular.find((id) => !strangers.includes(id) && id !== 'mahesh' && strangers.every((s) => !share(s, id)));
+  const good = regular.find((id) => ![...strangers, useless, 'mahesh'].includes(id) && share(id, strangers[1]));
+  for (const inPile of [false, true]) {
+    const game = table(2);
+    game.players.forEach((p, i) => { p.hand = [strangers[i]]; });
+    game.pile = inPile ? [good, 'mahesh'] : ['mahesh'];
+    game.deck = inPile ? [useless] : [useless, good];
+    game.autoDraw = true;
+    engine.settle(game);
+    assert.equal(game.pile.at(-1), good);
+    assert.ok(game.log.some((entry) => entry.text.startsWith('Nobody could match Mahesh Babu. New middle card:')));
+    assert.deepEqual(game.players[1].hand, [strangers[1]]);
+    const all = [...game.players.flatMap((p) => p.hand), ...game.pile, ...game.deck];
+    assert.deepEqual([...all].sort(), [...strangers, 'mahesh', useless, good].sort());
+  }
+});
+
+test('after an automatic draw, running out of time or being skipped costs no second card', () => {
+  for (const end of [(game) => wait(game, 40), (game) => engine.skip(game, game.turnNo)]) {
+    const game = room();
+    engine.start(game, 5, Math.random, false, false, { turnSeconds: 30, now: 0 });
+    const player = game.players[game.turn];
+    game.drewTurn = game.turnNo;
+    end(game);
+    assert.equal(player.hand.length, 5);
+    assert.notEqual(game.players[game.turn], player);
+    assert.doesNotMatch(game.log.at(-1).text, /drew/);
+  }
+});
+
+test('a hand stops growing two cards past the deal', () => {
+  for (const size of engine.HAND_SIZES) {
+    const game = room();
+    engine.start(game, size);
+    for (let i = 0; i < 20; i++) engine.pass(game, game.players[game.turn].id, game.turnNo);
+    assert.deepEqual(game.players.map((p) => p.hand.length), [size + 2, size + 2]);
+    const player = game.players[game.turn];
+    assert.equal(engine.viewFor(game, player.id).full, true);
+    assert.equal(game.log.at(-1).text.includes('drew'), false);
+    // Neither a wrong film nor a third hint adds a card.
+    player.hints = engine.HINTS_PER_CARD - 1;
+    engine.hint(game, player.id, game.turnNo);
+    const wrong = MOVIES.find((m) => !m.cast.includes(game.pile.at(-1)) && findMovie(m.title, [player.hand[0], game.pile.at(-1)]) === m);
+    assert.equal(engine.play(game, player.id, game.turnNo, player.hand[0], wrong.title), null);
+    assert.equal(player.hand.length, size + 2);
+    assert.notEqual(game.players[game.turn], player);
+  }
+});
+
+test('only Tamil stars who match plenty of the regular cards are dealt', () => {
+  assert.equal(TAMIL_IDS.length, 8);
+  for (const id of TAMIL_IDS) assert.ok(regular.filter((other) => share(id, other)).length >= 20, id);
+  assert.ok(CAST.aish && !CAST_IDS.includes('aish'));
+});

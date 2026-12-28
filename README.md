@@ -9,12 +9,14 @@ Play: https://subhash928.github.io/tfi-banisa/
 - Everyone gets a hand of TFI cast cards. One card sits in the middle.
 - On your turn, pick a card and name a movie that has both that person and the middle one.
 - Right: your card becomes the new middle card. Wrong: you draw a card.
+- A hand never grows more than 2 cards past the deal. With a full hand, nothing makes you draw.
 - No idea? Take a hint (every third one you take adds a card), or pass and draw. If a whole round misses, a new middle card turns up.
 - None of your cards can match? You draw one automatically, and play it if it matches.
+  If nobody at the table can match, a new middle card turns up instead and nobody draws.
 - Each movie works once per game, unless the host allows repeats.
 - The game goes on until 1st, 2nd and 3rd place are decided.
 - Before dealing, the host can choose a preset, Custom or No limit for each timer.
-  - Time per turn (1–600 seconds). Run out of time and you draw a card.
+  - Time per turn (1–600 seconds). Run out of time and you draw a card, unless you were just given one.
   - Game ends after (1–180 minutes). Places go to the fewest cards.
 
 ## How it works
@@ -23,6 +25,8 @@ The site is static. The host's browser runs the game, and players exchange messa
 through a public MQTT relay, so there is no server to pay for. The host must keep the tab open.
 
 Everyone in the lobby taps "I'm ready", and the cards are dealt once all have (at least 2).
+
+When a screen hosts, any player can change the settings from their phone; a change takes everyone's Ready back.
 
 A Mac or TV browser can host without playing ("Use this screen as the table"): it shows the
 room's QR code and the table, and everyone plays on their phones.

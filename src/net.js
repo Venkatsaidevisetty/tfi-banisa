@@ -68,8 +68,8 @@ function connect(url) {
 }
 
 // Views, moves and pings are repeated anyway, so while offline they are dropped (QoS 0). Queued ones would all
-// arrive at once later and replay old states of the game. Only a goodbye is said once and has to be kept (QoS 1).
-const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: ['leave', 'refused'].includes(message.type) ? 1 : 0 });
+// arrive at once later and replay old states of the game. Only what is said once has to be kept (QoS 1).
+const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: ['leave', 'refused', 'options'].includes(message.type) ? 1 : 0 });
 
 // Emotes are sent once and never kept for later: a late one is worse than none.
 function sendEmote(client, topic, message) {
@@ -174,6 +174,8 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'pass') error = engine.pass(game, from, message.turnNo);
     else if (message.type === 'hint') error = engine.hint(game, from, message.turnNo);
     else if (message.type === 'ready') { engine.setReady(game, from, message.on); engine.readyTick(game); }
+    // With a screen as host nobody sits at it, so any player sets up the game.
+    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options); }
     else return;
     if (error) {
       if (from === id) onError(error);
@@ -233,7 +235,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
       if (error) onError(error); else broadcast();
     },
     ready: (on) => apply(id, { type: 'ready', on }),
-    options(options) { engine.setOptions(game, options); save({ host: true, id, game }); },
+    options: (patch) => apply(id, { type: 'options', options: patch }),
     play: (turnNo, card, title) => apply(id, { type: 'play', turnNo, card, title }),
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
@@ -297,6 +299,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onEmote
     id,
     code,
     ready: (on) => { pending = { type: 'ready', on }; tell(pending); },
+    options: (patch) => tell({ type: 'options', options: patch }),
     play: (turnNo, card, title) => { pending = { type: 'play', turnNo, card, title }; tell(pending); },
     pass: (turnNo) => { pending = { type: 'pass', turnNo }; tell(pending); },
     hint: (turnNo) => { pending = { type: 'hint', turnNo }; tell(pending); },
