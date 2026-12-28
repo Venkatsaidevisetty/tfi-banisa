@@ -102,7 +102,8 @@ function lifted() {
   news.splice(0).forEach((show) => show());
 }
 document.addEventListener('pointerdown', () => { pressed = true; clearTimeout(lift); lift = setTimeout(lifted, 1000); }, true);
-// The click comes just after the finger is lifted.
+// The click comes just after the finger is lifted, and has done its work by the time it gets here. A scroll has none.
+document.addEventListener('click', lifted);
 ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { clearTimeout(lift); lift = setTimeout(lifted, 60); }, true));
 const afterTap = (show) => (...args) => { if (pressed) news.push(() => show(...args)); else show(...args); };
 
