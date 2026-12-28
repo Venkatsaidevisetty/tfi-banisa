@@ -250,6 +250,38 @@ try {
   await host.waitForSelector('text=now running in another tab');
   await host.waitForSelector('.home');
 
+  // A big screen can run the room without playing: it has no cards, and two phones are enough.
+  const tv = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
+  tv.on('pageerror', (e) => errors.push(e.message));
+  await tv.goto('http://127.0.0.1:8884/');
+  await tv.click('#big-screen');
+  await tv.waitForSelector('.lobby.board .qr svg');
+  const tvCode = await tv.textContent('.room-code');
+  const phones = [];
+  for (const name of ['Asha', 'Bala']) {
+    const page = await open(`http://127.0.0.1:8884/?room=${tvCode}`);
+    await page.fill('#name', name);
+    await page.click(`text=Join room ${tvCode}`);
+    await page.waitForSelector('.lobby');
+    phones.push(page);
+  }
+  await tv.waitForSelector('#start:not([disabled])');
+  assert.equal(await tv.locator('.players li').count(), 2);
+  await shot(tv, 'screen-lobby');
+  await tv.click('#start');
+  for (const page of phones) await page.waitForSelector('.hand .card');
+  await tv.waitForSelector('.table.board .middle .card');
+  assert.equal(await tv.locator('.hand .card, #pass, #hint').count(), 0);
+  await tv.waitForTimeout(900);
+  await shot(tv, 'screen-table');
+  let mover;
+  for (const p of phones) if (await p.locator('#pass').count()) mover = p;
+  const beforePass = await tv.textContent('.last');
+  await mover.click('#pass');
+  await tv.waitForFunction((was) => document.querySelector('.last').textContent !== was, beforePass);
+  await tv.reload();
+  await tv.waitForSelector('.table.board .middle .card');
+
   // Codes that cannot exist are refused, and an empty room says so.
   const lost2 = await open('http://127.0.0.1:8884/');
   await lost2.fill('#name', 'Lost');

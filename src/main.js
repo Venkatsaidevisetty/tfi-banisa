@@ -7,6 +7,7 @@ import homeArt from './home.svg?raw';
 import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
 import { aim, pointer, seatStyle } from './tabletop.js';
+import qrcode from 'qrcode-generator';
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
@@ -121,7 +122,7 @@ function onTaken() {
 }
 
 function leave() {
-  if (session && view?.me !== 0) rememberLeft(session.code, session.id);
+  if (session && view && !isHost()) rememberLeft(session.code, session.id);
   session?.close();
   forgetSeat();
   session = null;
@@ -160,7 +161,9 @@ async function open(start) {
 }
 
 const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, onError, onRefused, onStatus }));
-const host = (name, saved) => open(() => hostRoom({ name, saved, onView, onError, onStatus, onTaken }));
+const host = (name, saved, screen) => open(() => hostRoom({ name, saved, screen, onView, onError, onStatus, onTaken }));
+// Whether this device runs the room: as the first player, or as a screen that holds no cards.
+const isHost = () => (view.screen ? view.me < 0 : view.me === 0);
 
 function home() {
   const invited = roomFromUrl();
@@ -195,6 +198,8 @@ function home() {
       invited
         ? h('button', { class: 'primary', disabled: busy, onclick: join }, busy ? 'Joining…' : `Join room ${invited}`)
         : h('button', { class: 'primary', disabled: busy, onclick: create }, busy ? 'Opening…' : 'Create a room'),
+      !invited && h('button', { class: 'link', id: 'big-screen', disabled: busy, onclick: () => host(null, null, true) },
+        'Use this screen as the table (everyone plays on phones)'),
       !invited && h('div', { class: 'row' }, code, h('button', { disabled: busy, onclick: join }, 'Join')),
       canRejoin && h('button', { class: 'link', disabled: busy, onclick: () => (past.host ? host(null, past) : guest(past.code, past.name, past.id)) },
         `Rejoin room ${past.game?.code || past.code}`),
@@ -237,6 +242,16 @@ async function share() {
   }
 }
 
+// Phones point their camera at this to join.
+function qr() {
+  const code = qrcode(0, 'M');
+  code.addData(inviteLink());
+  code.make();
+  const box = h('div', { class: 'qr', role: 'img', 'aria-label': `QR code to join room ${view.code}` });
+  box.innerHTML = code.createSvgTag({ scalable: true, margin: 8 });
+  return box;
+}
+
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
 const timerValue = (timer) => timer.preset === 'custom' ? Number(timer.custom) : timer.preset;
 
@@ -261,11 +276,14 @@ function timerChoice(id, label, unit, options, max, timer) {
 
 function lobby() {
   preloadPhotos();
-  const amHost = view.me === 0;
+  const amHost = isHost();
+  const board = amHost && view.screen;
   const most = maxHand(view.players.length, deckIds(tamil).length);
   if (handSize > most) handSize = most;
-  return h('section', { class: 'screen lobby' },
+  return h('section', { class: `screen lobby${board ? ' board' : ''}` },
     h('div', { class: 'ticket' },
+      board && h('p', {}, 'Scan with your phone camera to join'),
+      board && qr(),
       h('h2', {}, 'Room code'),
       h('p', { class: 'room-code' }, view.code),
       h('button', { class: 'primary', onclick: share }, 'Share invite link'),
@@ -287,8 +305,8 @@ function lobby() {
         h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; render(); } }),
           h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
         h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, type: 'submit' },
-          view.players.length < 2 ? 'Waiting for a friend…' : 'Deal the cards'),
-        h('p', { class: 'hint' }, 'Keep this tab open: your phone runs the game.'))
+          view.players.length < 2 ? (board ? 'Waiting for 2 players…' : 'Waiting for a friend…') : 'Deal the cards'),
+        h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
       : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
@@ -402,13 +420,15 @@ function hintButton(busy) {
 
 function table() {
   const mine = view.turn === view.me;
-  const amHost = view.me === 0;
+  const amHost = isHost();
+  const board = amHost && view.screen;
   const current = view.players[view.turn];
   const last = view.log.at(-1);
   const picking = mine && selected;
   const alone = view.players.filter((p) => !p.left).length < 2;
   tableScreen.classList.toggle('picking', Boolean(picking));
   tableScreen.classList.toggle('mine', mine);
+  tableScreen.classList.toggle('board', board);
   if (last) {
     lastLine.className = `last ${last.kind}`;
     if (lastLine.textContent !== last.text) lastLine.textContent = last.text;
@@ -429,8 +449,9 @@ function table() {
     amHost && !mine && (!view.turnSeconds || !current.online) && h('div', { class: 'host-row' },
       h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
-    hand());
+    !board && hand());
   return place(tableScreen,
+    board && h('div', { class: 'join-corner' }, qr(), h('p', {}, 'Room ', h('b', {}, view.code))),
     place(tabletop,
       h('ul', { class: 'players' }, view.players.map((p, i) => h('li', {
         class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}${p.place ? ' done' : ''}`,
@@ -459,7 +480,7 @@ function over() {
       h('span', {}, p.place <= PLACES ? `${['🥇', '🥈', '🥉'][p.place - 1]} ${ordinal(p.place)} · ${p.name}` : p.name),
       h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p))))),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
-    view.me === 0
+    isHost()
       ? h('button', { class: 'primary', id: 'again', onclick: () => session.again() }, 'Play again')
       : h('p', { class: 'hint' }, 'Waiting for the host to start another round…'),
     h('button', { class: 'link', onclick: leave }, 'Leave room'));

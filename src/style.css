@@ -207,3 +207,21 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .lobby .panel input[type=number]{width:150px;margin-left:8px}
 #hint{white-space:nowrap;background:linear-gradient(90deg,#f29d1f var(--fill),var(--stock) var(--fill))}
 #hint:disabled{background:linear-gradient(90deg,#f29d1f var(--fill),#d9a3a8 var(--fill))}
+
+/* A screen that only shows the table: everyone else plays on their phones. */
+.qr{width:min(100%,320px);margin-inline:auto;background:#fff;border-radius:10px;overflow:hidden}
+.qr svg{display:block;width:100%;height:auto}
+.join-corner{display:none}
+@media(min-width:900px){
+  .lobby.board{--page:960px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;align-items:start;gap:14px 32px}
+  .lobby.board .ticket{grid-row:span 3}
+  .table.board{--page:1200px}
+  .table.board .tabletop{--card:clamp(130px,27vh,300px);--seat:150px;max-width:1100px;height:max(calc(var(--card) * 1.4 + 230px),68vh)}
+  .table.board .players li{top:calc(50% + var(--y) * (50% - 44px));font-size:22px}
+  .table.board .players b{min-width:36px;height:44px;font-size:28px}
+  .table.board>.last{font-size:24px}
+  .table.board .hand-area h2{font-size:40px}
+  .table.board .turn-clock{font-size:34px}
+  .table.board .join-corner{display:block;position:fixed;top:14px;right:14px;width:130px;z-index:4;font-weight:700}
+  .table.board .join-corner p{margin:4px 0 0}
+}

@@ -111,7 +111,7 @@ function hangUp(client) {
   setTimeout(() => client.end(true), 3000);
 }
 
-export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken }) {
+export async function hostRoom({ name, saved, screen = false, onView, onError, onStatus, onTaken }) {
   let client;
   let game = saved?.game;
   const id = saved?.id || newPlayerId();
@@ -122,7 +122,8 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
         client = await connect(BROKERS[i]);
         const rest = random(4);
         game = engine.createGame(LETTERS[i] + rest);
-        engine.addPlayer(game, id, name);
+        game.screen = screen;
+        if (!screen) engine.addPlayer(game, id, name);
       } catch (error) {
         if (i === BROKERS.length - 1) throw error;
       }
@@ -138,6 +139,7 @@ export async function hostRoom({ name, saved, onView, onError, onStatus, onTaken
   };
   const broadcast = () => {
     save({ host: true, id, game });
+    if (game.screen) sendTo(id); // the big screen is not a player, but shows the table
     game.players.forEach((p) => sendTo(p.id));
   };
 
