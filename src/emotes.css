@@ -1,0 +1,53 @@
+/* Bubbles */
+.emote{position:absolute;z-index:6;display:grid;justify-items:center;min-width:72px;padding:5px 9px 3px;border-radius:16px;background:var(--stock);color:var(--ink);
+  box-shadow:0 0 0 2px var(--ink),0 6px 14px #0008;pointer-events:none;white-space:nowrap}
+.emote i,.emote-pick i{font-style:normal;font-size:34px;line-height:1.1}
+.emote b{font:800 17px/1 var(--display);padding-top:3px}
+.emote small{display:none}
+.emote.floating{position:fixed;grid-template-columns:auto auto;column-gap:8px;justify-items:start;padding:4px 12px 3px 8px}
+.emote.floating i{grid-row:span 2;font-size:30px}
+.emote.floating small{display:block;order:-1;font-size:13px;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
+.emote.floating i{order:-2}
+.emotes.big .emote{padding:10px 16px 6px;border-radius:24px}
+.emotes.big .emote i{font-size:64px}
+.emotes.big .emote b{font-size:28px}
+.emotes.big .emote small{font-size:20px}
+
+/* Buttons. On the table they use its two free bottom corners. */
+.emote-toggle,.emote-pick{display:grid;place-items:center;min-height:44px;padding:0;background:var(--stock);color:var(--ink);touch-action:manipulation}
+.emote-toggle{width:44px;border-radius:50%;font-size:26px;line-height:1;box-shadow:0 3px 0 #cfb98e}
+.emote-quick{display:flex;gap:4px}
+.emote-quick .emote-pick{width:42px;border-radius:50%;box-shadow:0 3px 0 #cfb98e}
+.emote-quick i{font-size:25px}
+.emote-quick b{display:none}
+.emote-tray{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;border-radius:16px;background:#052c2f;box-shadow:0 0 0 2px var(--turmeric),0 10px 24px #000a}
+.emote-tray .emote-pick{padding:6px 2px 2px;border-radius:10px;box-shadow:none}
+.emote-tray b{font:800 15px/1.1 var(--display)}
+.cooling .emote-pick,.cooling .emote-toggle{opacity:.5}
+.tabletop .emote-bar{position:absolute;inset:auto 0 0;z-index:4;height:0}
+.tabletop .emote-toggle{position:absolute;right:0;bottom:2px}
+.tabletop .emote-quick{position:absolute;left:0;bottom:2px}
+.tabletop .emote-tray{position:absolute;left:0;right:0;bottom:56px;max-width:400px;margin-inline:auto}
+.over .emote-bar{position:relative;display:flex;justify-content:center;gap:10px}
+.over .emote-quick{gap:10px}
+.over .emote-tray{position:absolute;z-index:4;bottom:54px;width:min(88vw,360px)}
+@media(max-width:759px){
+  /* Typing a movie: the table is small, so the emotes open below it. */
+  .picking .emote-quick{display:none}
+  .picking .emote-tray{bottom:auto;top:8px}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  .emote{animation:emote-in .32s cubic-bezier(.3,1.6,.5,1) backwards,emote-out .25s 2.75s ease-in forwards}
+  .emote i{animation:emote-wag .5s .25s 3 ease-in-out}
+  .emote[data-emote=mass] i,.emote[data-emote=kiraak] i{animation-name:emote-beat}
+  .emote[data-emote=dandam] i,.emote[data-emote=interval] i{animation-name:emote-bow}
+  .emote[data-emote=flop] i{animation:emote-splat .45s .1s backwards cubic-bezier(.5,0,.9,.6)}
+  .emote-quick .emote-pick{animation:emote-in .28s backwards ease-out}
+  @keyframes emote-in{from{transform:scale(.3);opacity:0}}
+  @keyframes emote-out{to{transform:scale(.6);opacity:0}}
+  @keyframes emote-wag{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+  @keyframes emote-beat{50%{transform:scale(1.28)}}
+  @keyframes emote-bow{50%{transform:translateY(5px) rotate(10deg)}}
+  @keyframes emote-splat{from{transform:translate(60px,-60px) rotate(200deg)}70%{transform:scale(1.35,.7)}}
+}
