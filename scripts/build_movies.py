@@ -272,7 +272,7 @@ for tt, nm in IMDB['cast']:
 # ---- Reading a Cast section ----
 DUBBED = re.compile(r'\(?[^()]*(?:voice[ds]?\s*(?:-?over)?\s*(?:dubbed)?\s*by|dubbed by|\[\[dubbing\|voiced\]\] by)'
                     r'[^()]*(?:\([^()]*\)[^()]*)*\)?', re.I)
-ABSENT = re.compile(r'archiv|narrat|voice\s*-?\s*over|\(voice(?: only)?\)|photo(?:graph(?:ic)?)?\s+appearance|in a photo|'
+ABSENT = re.compile(r'archiv|narrat|voice\s*-?\s*over|\(voice(?: only)?\)|photo(?:graph(?:ic)?)?\s+(?:appearance|presence)|in a photo|'
                     r'portrait|deleted|uncredited|footage', re.I)
 
 
