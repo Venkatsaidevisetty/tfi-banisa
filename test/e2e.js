@@ -268,7 +268,7 @@ try {
   const tv = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
   tv.on('pageerror', (e) => errors.push(e.message));
   // As in a background tab, the screen's own timers hardly run.
-  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, Math.max(ms, 60000)); });
+  await tv.addInitScript(() => { const real = window.setInterval.bind(window); window.setInterval = (run, ms) => real(run, ms === 1000 || ms === 5000 ? 60000 : ms); });
   await tv.goto('http://127.0.0.1:8884/');
   await tv.click('#big-screen');
   await tv.waitForSelector('.lobby.board .qr svg');
@@ -396,6 +396,14 @@ try {
   await phones[0].waitForTimeout(6000);
   const third = await left();
   assert.ok(later - third >= 6 && later - third <= 14, `after reconnecting the clock went from ${later} to ${third}`);
+  // Every phone shows the same time, also one whose own clock is hours out, after it locked and came back.
+  const seconds = async (page) => { const [m, s] = (await page.textContent('.turn-clock')).split(':').map(Number); return m * 60 + s; };
+  await phones[1].addInitScript(() => { const real = Date.now.bind(Date); Date.now = () => real() + 3 * 3600000; });
+  await phones[1].reload();
+  await phones[1].waitForSelector('.turn-clock');
+  await phones[1].waitForTimeout(6000);
+  const [one, two] = await Promise.all(phones.map(seconds));
+  assert.ok(Math.abs(one - two) <= 2, `the phones show ${one} and ${two}`);
   await tv.reload();
   await tv.waitForSelector('.table.board .middle .card');
 
