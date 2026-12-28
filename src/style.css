@@ -225,3 +225,6 @@ button,summary{-webkit-tap-highlight-color:transparent}
   .table.board .join-corner{display:block;position:fixed;top:14px;right:14px;width:130px;z-index:4;font-weight:700}
   .table.board .join-corner p{margin:4px 0 0}
 }
+.is-ready{color:var(--turmeric);font-weight:700}
+.over .is-ready{color:var(--kumkum)}
+#ready{width:100%;max-width:560px}

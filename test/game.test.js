@@ -104,7 +104,7 @@ test('views hide other hands and player ids', () => {
   engine.start(game);
   const view = engine.viewFor(game, 'b');
   assert.deepEqual(view.hand, game.players[1].hand);
-  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'place', 'wins']);
+  assert.deepEqual(Object.keys(view.players[0]).sort(), ['cards', 'host', 'left', 'name', 'online', 'place', 'ready', 'wins']);
   assert.ok(!JSON.stringify(view).includes('"id"'));
 });
 
@@ -472,4 +472,23 @@ test('a shared name picks the film with both cards, and each film still works on
   game.usedMovies = [old.title];
   assert.equal(engine.play(game, 'a', game.turnNo, 'vd', 'Kushi'), null);
   assert.deepEqual(game.usedMovies, [old.title, recent.title]);
+});
+
+test('the cards are dealt once everyone is ready', () => {
+  const game = room();
+  engine.setOptions(game, { handSize: 7 });
+  const ids = game.players.map((p) => p.id);
+  ids.slice(1).forEach((id) => engine.setReady(game, id, true));
+  assert.equal(engine.readyTick(game, 0), false);
+  engine.setReady(game, ids[0], true);
+  assert.equal(engine.readyTick(game, 0), true);
+  engine.addPlayer(game, 'late', 'Late');
+  engine.readyTick(game, 1000);
+  assert.equal(game.dealAt, null); // someone new stops the countdown
+  engine.setReady(game, 'late', true);
+  engine.readyTick(game, 2000);
+  engine.readyTick(game, 2000 + engine.DEAL_DELAY_MS);
+  assert.equal(game.phase, 'playing');
+  assert.equal(game.players[0].hand.length >= 7, true);
+  assert.ok(game.players.every((p) => !p.ready));
 });

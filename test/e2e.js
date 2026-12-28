@@ -276,11 +276,24 @@ try {
     await page.waitForSelector('.lobby');
     phones.push(page);
   }
-  await tv.waitForSelector('#start:not([disabled])');
   assert.equal(await tv.locator('.players li').count(), 2);
   await shot(tv, 'screen-lobby');
-  await tv.click('#start');
+  // Ready from the phones deals the cards; changing your mind stops the countdown.
+  await tv.selectOption('#hand-size', '7');
+  await phones[0].click('#ready');
+  await tv.waitForSelector('text=1 of 2 ready');
+  await phones[1].click('#ready');
+  await tv.waitForSelector('text=Everyone is ready');
+  await phones[1].click('#ready');
+  await tv.waitForSelector('text=1 of 2 ready');
+  await tv.waitForTimeout(4000);
+  assert.equal(await tv.locator('.table').count(), 0, 'dealt after someone took Ready back');
+  await tv.reload();
+  await tv.waitForSelector('.lobby.board');
+  assert.equal(await tv.inputValue('#hand-size'), '7');
+  await phones[1].click('#ready');
   for (const page of phones) await page.waitForSelector('.hand .card');
+  assert.equal(await phones[0].locator('.hand .card').count(), 7);
   await tv.waitForSelector('.table.board .middle .card');
   assert.equal(await tv.locator('.hand .card, #pass, #hint').count(), 0);
   await tv.waitForTimeout(900);

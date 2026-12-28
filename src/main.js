@@ -89,7 +89,8 @@ function resetMove() {
   form = null;
 }
 
-function onView({ clock, ...next }) {
+function onView({ clock, options, ...next }) {
+  if (!view && options) loadOptions(options, { turn: TURN_SECONDS, game: GAME_MINUTES });
   const ends = (left) => (left == null ? null : Date.now() + left);
   deadlines = clock && { turn: ends(clock.turn), game: ends(clock.game) };
   showClock();
@@ -259,6 +260,39 @@ function qr() {
   return box;
 }
 
+// The host's choices are kept with the room, so that the deal can start without anyone at the host.
+function saveOptions() {
+  const options = { handSize, reuse, tamil };
+  for (const [key, timer, max] of [['turnSeconds', turnTimer, MAX_TURN_SECONDS], ['gameMinutes', gameTimer, MAX_GAME_MINUTES]]) {
+    const value = timerValue(timer);
+    if (Number.isInteger(value) && value >= 0 && value <= max && !(timer.preset === 'custom' && !value)) options[key] = value;
+  }
+  session.options(options);
+}
+
+// After a reload the host's form shows the room's choices again.
+function loadOptions(options, presets) {
+  const set = (timer, value, list) => Object.assign(timer, list.includes(value) ? { preset: value } : { preset: 'custom', custom: String(value) });
+  ({ handSize, reuse, tamil } = options);
+  set(turnTimer, options.turnSeconds, presets.turn);
+  set(gameTimer, options.gameMinutes, presets.game);
+}
+
+function readyButton(label) {
+  const on = !view.players[view.me].ready;
+  return h('button', { type: 'button', class: on ? 'primary' : '', id: 'ready', 'aria-pressed': String(!on),
+    onclick: () => session.ready(on) }, on ? label : 'Ready ✓ (tap to undo)');
+}
+
+function readyLine() {
+  const seated = view.players.filter((p) => !p.left);
+  const count = seated.filter((p) => p.ready).length;
+  const text = view.dealing ? 'Everyone is ready. Dealing…'
+    : seated.length < 2 ? 'Waiting for at least 2 players…'
+      : `${count} of ${seated.length} ready. The cards are dealt when everyone is.`;
+  return h('p', { class: 'hint ready-line', role: 'status' }, text);
+}
+
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
 const timerValue = (timer) => timer.preset === 'custom' ? Number(timer.custom) : timer.preset;
 
@@ -267,6 +301,7 @@ function timerChoice(id, label, unit, options, max, timer) {
   const select = h('select', { id, onchange: (e) => {
     const value = e.target.value;
     timer.preset = value === 'custom' ? value : Number(value);
+    saveOptions();
     render();
     if (value === 'custom') document.getElementById(`${id}-custom`).focus();
   } },
@@ -276,7 +311,7 @@ function timerChoice(id, label, unit, options, max, timer) {
     h('label', {}, label, select),
     custom && h('label', {}, `${unit} (1–${max})`, h('input', {
       id: `${id}-custom`, type: 'number', inputmode: 'numeric', required: true, min: 1, max, step: 1,
-      value: timer.custom, oninput: (e) => { timer.custom = e.target.value; },
+      value: timer.custom, oninput: (e) => { timer.custom = e.target.value; saveOptions(); },
     })),
   ];
 }
@@ -296,25 +331,26 @@ function lobby() {
       h('button', { class: 'primary', onclick: share }, 'Share invite link'),
       h('p', { class: 'invite-url' }, inviteLink())),
     h('ul', { class: 'players' }, view.players.map((p, i) => h('li', { class: p.online ? '' : 'offline' },
-      p.name, p.wins > 0 && h('small', { class: 'wins' }, wins(p)), p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'),
+      p.name, p.wins > 0 && h('small', { class: 'wins' }, wins(p)), p.host && h('small', {}, ' host'), i === view.me && h('small', {}, ' (you)'), p.ready && h('small', { class: 'is-ready' }, 'Ready ✓'),
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
+    view.me >= 0 && readyButton("I'm ready"),
+    readyLine(),
     amHost
       ? h('form', { class: 'panel', onsubmit: (e) => {
         e.preventDefault();
         session.start({ handSize, reuse, tamil, turnSeconds: timerValue(turnTimer), gameMinutes: timerValue(gameTimer) });
       } },
-        h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); } },
+        h('label', {}, 'Cards each ', h('select', { id: 'hand-size', onchange: (e) => { handSize = Number(e.target.value); saveOptions(); } },
           HAND_SIZES.map((n) => h('option', { value: n, selected: n === handSize, disabled: n > most }, String(n))))),
         timerChoice('turn-seconds', 'Time per turn', 'seconds', TURN_SECONDS, MAX_TURN_SECONDS, turnTimer),
         timerChoice('game-minutes', 'Game ends after', 'minutes', GAME_MINUTES, MAX_GAME_MINUTES, gameTimer),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; } }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reuse', checked: reuse, onchange: (e) => { reuse = e.target.checked; saveOptions(); } }),
           h('span', {}, 'Allow the same movie more than once')),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; render(); } }),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'tamil', checked: tamil, onchange: (e) => { tamil = e.target.checked; saveOptions(); render(); } }),
           h('span', {}, 'Add Tamil stars who played leads in Telugu films')),
-        h('button', { class: 'primary', id: 'start', disabled: view.players.length < 2, type: 'submit' },
-          view.players.length < 2 ? (board ? 'Waiting for 2 players…' : 'Waiting for a friend…') : 'Deal the cards'),
+        h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
         h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
-      : h('p', { class: 'hint' }, 'Waiting for the host to deal…'),
+      : null,
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
 
@@ -485,11 +521,11 @@ function over() {
     view.middle && createCard(CAST[view.middle]),
     h('ul', { class: 'players' }, [...view.players].sort((a, b) => (a.place || 99) - (b.place || 99)).map((p) => h('li', {},
       h('span', {}, p.place <= PLACES ? `${['🥇', '🥈', '🥉'][p.place - 1]} ${ordinal(p.place)} · ${p.name}` : p.name),
-      h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p))))),
+      h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p)), p.ready && h('small', { class: 'is-ready' }, 'Ready ✓')))),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
-    isHost()
-      ? h('button', { class: 'primary', id: 'again', onclick: () => session.again() }, 'Play again')
-      : h('p', { class: 'hint' }, 'Waiting for the host to start another round…'),
+    view.me >= 0 && readyButton('Ready for the next game'),
+    readyLine(),
+    isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
     h('button', { class: 'link', onclick: leave }, 'Leave room'));
 }
 

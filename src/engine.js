@@ -18,7 +18,8 @@ const validLimit = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 export const maxHand = (players, cards = deckIds(false).length) => HAND_SIZES.filter((n) => n * players < cards).at(-1);
 
 export function createGame(code) {
-  return { code, phase: 'lobby', players: [], handSize: 5, turnSeconds: 60, gameMinutes: 30, reuse: false, autoDraw: true, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null };
+  return { code, phase: 'lobby', players: [], handSize: 5, turnSeconds: 60, gameMinutes: 30, reuse: false, autoDraw: true, tamil: false, deck: [], pile: [], turn: 0, turnNo: 0, misses: 0, usedMovies: [], log: [], winner: null, dealAt: null,
+    options: { handSize: 5, reuse: false, tamil: false, turnSeconds: 60, gameMinutes: 30 } };
 }
 
 const note = (game, text, kind = 'info') => {
@@ -95,8 +96,8 @@ export function start(game, handSize = game.handSize, random = Math.random, reus
   // Open on a star with plenty of films, so the first turn is playable.
   const first = deck.find(goodOpener);
   deck = deck.filter((id) => id !== first);
-  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.hints = 0; p.place = null; p.notice = null; });
-  Object.assign(game, { phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null, drewTurn: null,
+  game.players.forEach((p) => { p.hand = deck.splice(0, game.handSize); p.hint = null; p.hints = 0; p.place = null; p.notice = null; p.ready = false; });
+  Object.assign(game, { dealAt: null, phase: 'playing', deck, pile: [first], turn: Math.floor(random() * game.players.length), turnNo: 1, misses: 0, usedMovies: [], log: [], winner: null, drewTurn: null,
     clockAt: now, turnEndsAt: now + game.turnSeconds * 1000, gameEndsAt: now + game.gameMinutes * 60000 });
   note(game, `Cards dealt. ${game.players[game.turn].name} goes first.${game.tamil ? ' Tamil stars are in the deck.' : ''}${game.reuse ? ' Movies can be used again.' : ''}`);
   settle(game, random);
@@ -326,7 +327,47 @@ export function skip(game, turnNo, random = Math.random) {
 export function backToLobby(game) {
   Object.assign(game, { phase: 'lobby', deck: [], pile: [], usedMovies: [], log: [], winner: null, misses: 0 });
   game.players = active(game);
-  game.players.forEach((p) => { p.hand = []; p.hint = null; p.hints = 0; p.place = null; p.notice = null; });
+  game.players.forEach((p) => { p.hand = []; p.hint = null; p.hints = 0; p.place = null; p.notice = null; p.ready = false; });
+  game.dealAt = null;
+}
+
+// Between games everyone marks themselves ready, and the cards are dealt once all of them have.
+export const DEAL_DELAY_MS = 3000; // long enough to change your mind, or for a late friend to join
+
+// The settings the next deal will use, as the host has them on screen.
+export function setOptions(game, options) {
+  game.options = { ...game.options, ...options };
+}
+
+export function setReady(game, id, ready) {
+  const player = game.players.find((p) => p.id === id);
+  if (player && game.phase !== 'playing') player.ready = ready === true;
+}
+
+// The host calls this after every change and about once a second. Returns whether anything changed.
+export function readyTick(game, now = Date.now(), random = Math.random) {
+  if (game.phase === 'playing') return false;
+  const seated = active(game);
+  const all = seated.length >= 2 && seated.every((p) => p.ready);
+  if (!all) {
+    const counting = Boolean(game.dealAt);
+    game.dealAt = null;
+    return counting;
+  }
+  if (!game.dealAt) {
+    game.dealAt = now + DEAL_DELAY_MS;
+    return true;
+  }
+  if (now < game.dealAt) return false;
+  if (game.phase === 'over') backToLobby(game);
+  const { handSize, reuse, tamil, turnSeconds, gameMinutes } = game.options || {};
+  const error = start(game, handSize, random, reuse, tamil, { turnSeconds, gameMinutes, now });
+  if (error) {
+    game.dealAt = null;
+    game.players.forEach((p) => { p.ready = false; });
+    note(game, error, 'bad');
+  }
+  return true;
 }
 
 // What one player may see: their own hand, and only card counts for the others.
@@ -346,7 +387,9 @@ export function viewFor(game, id, online = () => true) {
     turnNo: game.turnNo,
     middle: game.pile.at(-1) ?? null,
     hand: me < 0 ? [] : game.players[me].hand,
-    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: !game.screen && i === 0, wins: p.wins || 0, place: p.place || null })),
+    players: game.players.map((p, i) => ({ name: p.name, cards: p.hand.length, online: !p.left && online(p.id), left: Boolean(p.left), host: !game.screen && i === 0, wins: p.wins || 0, place: p.place || null, ready: Boolean(p.ready) })),
+    dealing: !running && Boolean(game.dealAt),
+    options: game.options || null,
     used: game.reuse ? [] : game.usedMovies,
     hint: myHint?.turnNo === game.turnNo ? { card: myHint.card, text: myHint.text } : null,
     canHint: running && myHint?.turnNo !== game.turnNo,

@@ -22,6 +22,8 @@ Play: https://subhash928.github.io/tfi-banisa/
 The site is static. The host's browser runs the game, and players exchange messages
 through a public MQTT relay, so there is no server to pay for. The host must keep the tab open.
 
+Everyone in the lobby taps "I'm ready", and the cards are dealt once all have (at least 2).
+
 A Mac or TV browser can host without playing ("Use this screen as the table"): it shows the
 room's QR code and the table, and everyone plays on their phones.
 Anyone who knew the relay topics could read a game's messages, so treat it as a party game.
