@@ -33,13 +33,24 @@ PAGES = {
     'nassar': 'Nassar (actor)', 'srikanth': 'Srikanth (actor, born 1968)', 'ajay': 'Ajay (actor)',
     'rajendra': 'Rajendra Prasad (actor)', 'naresh': 'Naresh (actor)', 'ramya': 'Ramya Krishnan',
     'pragathi': 'Pragathi (actress)', 'venumadhav': 'Venu Madhav (actor)',
+    'priyadarshi': 'Priyadarshi Pulikonda', 'bellamkonda': 'Bellamkonda Sai Sreenivas', 'tarun': 'Tarun (Telugu actor)',
+    'manoj': 'Manchu Manoj', 'satyadev': 'Satyadev (actor)', 'saitej': 'Sai Durgha Tej',
+    'vaisshnav': 'Panja Vaisshnav Tej', 'suhas': 'Suhas (Telugu actor)', 'karthikeya': 'Kartikeya Gummakonda',
+    'kalyanram': 'Nandamuri Kalyan Ram', 'sivaji': 'Sivaji (Telugu actor)', 'regina': 'Regena Cassandrra',
+    'anjali': 'Anjali (actress)', 'samyuktha': 'Samyuktha (actress)', 'sneha': 'Sneha (actress)',
+    'simran': 'Simran (actress)', 'laya': 'Laya (actress)', 'satya': 'Satya (Telugu actor)',
 }
 # Redirects to a person's page that are not the person's name.
-NOT_NAMES = {'Srija', 'Kitna (film)', 'A.P.J. Abdul Kalam (film)', 'Bull Bulbul Bandook', 'Rowdy Pictures'}
+NOT_NAMES = {'Srija', 'Kitna (film)', 'A.P.J. Abdul Kalam (film)', 'Bull Bulbul Bandook', 'Rowdy Pictures',
+             'Dacoit (film)', 'Dacoit A Love Story', 'A Love Story (2026 film)', 'Love Story (2026 film)', 'Draft:Dacoit (film)',
+             'Sarada (unreleased film)', 'Sarada (2016 film)', 'Veerudu', 'Choosinodiki Choosinanta', 'Chusinodiki Chusinantha'}
 # Names that other actors share, so an unlinked mention needs a second source.
 COMMON = set('ali sunil ajay srikanth naresh ravi nani ram rajendra pragathi venumadhav raghubabu srihari '
              'trisha gopi venky nag rana sreddy nassar balayya subbaraju jayasudha nagababu charan '
-             'siddharth arjun vishal vijay vikram suriya karthi dhanush kamal ajith'.split())
+             'siddharth arjun vishal vijay vikram suriya karthi dhanush kamal ajith '
+             'uday tarun vishnu manoj sumanth sivaji sushanth rohit akhil navdeep nikhil siddhu aadi aadhi suhas '
+             'satya satyadev roshan santosh karthikeya kalyanram prudhvi brahmaji anjali samyuktha malvika sneha '
+             'simran laya asin sadha hansika meera swathi'.split())
 # Checked by hand: (Wikipedia page, cast id).
 ALWAYS = {
     ('Hanu-Man', 'ravi'), ('Kalki 2898 AD', 'keerthy'),  # credited voice of a character
@@ -52,6 +63,8 @@ NEVER = {
     ('Ayalaan', 'siddharth'),  # voice only
     ('Youth (2005 film)', 'vikram'), ('Grahanam', 'suriya'),  # other actors with the same name
     ('Kabzaa (2023 film)', 'chiru'), ('Ko (film)', 'karthi'),  # other actors with a similar name
+    ('Jodhaa Akbar', 'sesh'),  # singer
+    ('My Name Is Shruthi', 'saitej'), ('Genius (2012 film)', 'bhumika'),  # other actors with a similar name
     ('Indian 2', 'kajal'),  # seen only in a preview of the next film
 }
 
@@ -315,7 +328,8 @@ for page, f in FILM.items():
     rows.append({'page': page, 'title': known['title'] if known else plain_title(page), 'year': year, 'cast': cast,
                  'aliases': list(known['aliases']) if known else [], 'votes': IMDB['votes'].get(IMDB_ID.get(page), 0)})
 # Films without a usable Cast section on Wikipedia. Each person in extra-films.json is named by two
-# sources: IMDb, and either cast_source or the cast column of the Wikipedia yearly list in source.
+# sources: IMDb, and either cast_source, the cast column of the Wikipedia yearly list in source, or the
+# film's entry in that person's own filmography on Wikipedia (source then names one of those people).
 for e in json.load(open(os.path.join(ROOT, 'scripts/extra-films.json'))):
     if any(IMDB_ID.get(r['page']) == e['imdb'] for r in rows):
         print('Now has its own page, remove from extra-films.json:', e['title'])
@@ -370,7 +384,7 @@ rows = [r for r in rows if names[r['title']] == 1 or print('Dropped, same title 
 # ---- Write ----
 HEAD = '''// Built by scripts/build_movies.py. Each row: title | year | English Wikipedia page | cast ids | other spellings
 // Films released from 2001 on, most popular first (by IMDb votes). Cast ids come from the Cast section of
-// the named Wikipedia page and were compared with IMDb and Wikidata. Rows naming a yearly list instead come
+// the named Wikipedia page and were compared with IMDb and Wikidata. Rows naming a yearly list or an actor instead come
 // from scripts/extra-films.json (two sources agree on the cast). People who only narrate, or appear
 // only in photos, archive footage or deleted scenes, are left out.
 const text = `

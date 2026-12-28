@@ -208,10 +208,10 @@ test('spellings, short names and Telugu script find the film', () => {
 });
 
 test('a film with too few of our cards is named, and costs nothing', () => {
-  assert.equal(otherFilm('arjun reddy'), 'Arjun Reddy');
+  assert.equal(otherFilm('mallesham'), 'Mallesham');
   const game = room();
   rig(game, 'mahesh', ['sam', 'pk']);
-  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Arjun Reddy'), /do not have two cards/);
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Mallesham'), /do not have two cards/);
   assert.equal(game.players[0].hand.length, 2);
 });
 
