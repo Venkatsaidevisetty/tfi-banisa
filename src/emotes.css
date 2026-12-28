@@ -23,8 +23,8 @@
 .emote-quick b{display:none}
 .emote-tray{display:grid;gap:7px;padding:8px;border-radius:16px;background:#052c2f;box-shadow:0 0 0 2px var(--turmeric),0 10px 24px #000a}
 .emote-page{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.emote-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.emote-tab{min-height:36px;padding:calc(1px + var(--mid-display)) 10px 1px;border-radius:10px;background:none;box-shadow:none;color:var(--stock);font-size:16px}
+.emote-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.emote-tab{min-height:36px;padding:calc(1px + var(--mid-display)) 4px 1px;border-radius:10px;background:none;box-shadow:none;color:var(--stock);font-size:16px}
 .emote-tab[aria-pressed=true]{background:var(--turmeric);color:var(--ink)}
 .emote-tab:active{box-shadow:none}
 .emote-tray .emote-pick{grid-template-rows:auto 26px;padding:4px 2px 2px;border-radius:10px;box-shadow:none}
@@ -157,7 +157,7 @@
   .art-hit .arrow{animation:rise 1.4s infinite cubic-bezier(.2,.8,.3,1);transform-origin:4px 82px}
   .art-hit .chart{animation:grow 1.4s infinite cubic-bezier(.2,.8,.3,1);transform-origin:60px 100px}
   .art-hit .boss{animation:nod .7s infinite ease-in-out;transform-origin:60px 110px}
-  @keyframes rise{0%{transform:scale(.2)}60%,90%{transform:none}100%{transform:none;opacity:0}}
+  @keyframes rise{0%{transform:scale(.2)}60%,90%{transform:none;opacity:1}100%{transform:none;opacity:0}}
   @keyframes grow{0%{transform:scaleY(.15)}60%,100%{transform:none}}
 
   .art-ghost .soul{animation:soul 2.6s infinite ease-in-out}
@@ -217,4 +217,81 @@
   .art-doubt .chin{animation:pat 1.4s infinite ease-in-out}
   @keyframes creep{0%,10%{transform:scale(.88)}75%,90%{transform:scale(1.12) rotate(-5deg)}100%{transform:scale(.88)}}
   @keyframes look{0%,14%{transform:translateX(-9px)}30%,90%{transform:none}100%{transform:translateX(-9px)}}
+
+  .art-meesam .twirl{animation:twirl 1.5s infinite ease-in-out;transform-origin:97px 68px}
+  .art-meesam .right{animation:curl 1.5s infinite ease-in-out;transform-origin:62px 78px}
+  .art-meesam .head{animation:settle 3s infinite ease-in-out;transform-origin:60px 97px}
+  @keyframes twirl{0%,100%{transform:translateY(5px)}40%,70%{transform:translate(-2px,-13px) rotate(-30deg)}}
+  @keyframes curl{0%,100%{transform:none}40%,70%{transform:rotate(-20deg)}}
+
+  .art-sumo .hero{animation:stroll 1.1s infinite ease-in-out;transform-origin:60px 116px}
+  .art-sumo .blast{animation:blast 1.5s infinite cubic-bezier(.1,.8,.3,1);transform-origin:60px 60px}
+  .art-sumo .car{animation:car 1.5s infinite linear;transform-origin:88px 26px}
+  @keyframes stroll{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-3px)}}
+  @keyframes blast{0%{transform:scale(.35)}40%{transform:scale(1.02);opacity:1}100%{transform:scale(1.02);opacity:.35}}
+  @keyframes car{0%{transform:translate(-30px,46px) rotate(0)}50%{transform:translate(-20px,-6px) rotate(-200deg)}100%{transform:translate(20px,50px) rotate(-400deg)}}
+
+  .art-raju .crown{animation:crown 2.2s infinite cubic-bezier(.5,0,.6,1)}
+  .art-raju .head{animation:crowned 2.2s infinite ease-in-out;transform-origin:60px 100px}
+  @keyframes crown{0%{transform:translateY(-46px);opacity:0}12%{opacity:1}34%{transform:translateY(4px)}42%,92%{transform:none;opacity:1}100%{opacity:0}}
+  @keyframes crowned{0%,32%{transform:none}38%{transform:translateY(5px) scaleY(.94)}48%,100%{transform:none}}
+
+  .art-paisa .head{animation:vibe .5s infinite alternate ease-in-out;transform-origin:60px 100px}
+  .art-paisa .note{animation:flutter 1.4s infinite linear;transform-origin:60px 40px}
+  .art-paisa .note-b{animation-delay:-.5s}.art-paisa .note-c{animation-delay:-.9s}.art-paisa .note-d{animation-delay:-.3s}.art-paisa .note-e{animation-delay:-1.1s}
+  @keyframes flutter{0%{transform:translate(4px,-30px);opacity:0}20%{opacity:1}50%{transform:translate(-5px,6px) rotate(6deg)}80%{opacity:1}100%{transform:translate(4px,42px);opacity:0}}
+
+  .art-sixer .bat{animation:swing 1.5s infinite cubic-bezier(.6,0,.2,1);transform-origin:62px 103px}
+  .art-sixer .ball{animation:ball 1.5s infinite cubic-bezier(.1,.6,.5,1)}
+  .art-sixer .trail{animation:trail 1.5s infinite ease-out}
+  @keyframes swing{0%,14%{transform:rotate(46deg)}34%,70%{transform:rotate(-62deg)}100%{transform:rotate(46deg)}}
+  @keyframes ball{0%{transform:translate(90px,34px)}25%{transform:translate(42px,40px)}65%,100%{transform:translate(-30px,-34px) scale(.5)}}
+  @keyframes trail{0%,26%{opacity:0}38%{opacity:1}75%,100%{opacity:0;transform:translate(-12px,-12px)}}
+
+  .art-rocket .ship{animation:ship .12s infinite alternate linear}
+  .art-rocket .jet{animation:jet .12s infinite alternate ease-in-out;transform-origin:60px 92px}
+  .art-rocket .stars{animation:stars .7s infinite linear}
+  @keyframes ship{from{transform:translate(-1px,1.5px)}to{transform:translate(1.5px,-1px)}}
+  @keyframes jet{from{transform:scaleY(.8)}to{transform:scaleY(1.2)}}
+  @keyframes stars{0%{transform:translate(16px,-20px);opacity:0}30%,70%{opacity:1}100%{transform:translate(-16px,20px);opacity:0}}
+
+  .art-biryani .steam{animation:steam 1.4s infinite ease-in-out}
+  .art-biryani .drool{animation:drip 1.5s infinite ease-in}
+  .art-biryani .pot{animation:beat-wig .7s infinite ease-in-out;transform-origin:60px 114px}
+  .art-biryani .head{animation:laugh .7s infinite alternate ease-in-out;transform-origin:60px 97px}
+  @keyframes steam{0%{transform:translateY(10px);opacity:0}50%{opacity:1}100%{transform:translateY(-8px);opacity:0}}
+
+  .art-bgm .bow-arm{animation:fiddle .9s infinite alternate ease-in-out}
+  .art-bgm .head{animation:dizzy 1.8s infinite ease-in-out;transform-origin:60px 97px}
+  .art-bgm .tear{animation:drip 1.8s infinite ease-in}
+  .art-bgm .tunes{animation:notes 1.8s infinite ease-out}
+  @keyframes fiddle{from{transform:translate(-9px,-4px)}to{transform:translate(9px,4px)}}
+
+  .art-tableflip .table{animation:flip 1.7s infinite cubic-bezier(.2,.7,.4,1);transform-origin:92px 52px}
+  .art-tableflip .arm-a,.art-tableflip .arm-b{animation:heave 1.7s infinite cubic-bezier(.2,.7,.4,1)}
+  .art-tableflip .card{animation:scatter 1.7s infinite cubic-bezier(.1,.6,.5,1);transform-origin:80px 40px}
+  .art-tableflip .card-b{animation-delay:.04s}.art-tableflip .card-c{animation-delay:.08s}
+  @keyframes flip{0%,20%{transform:translate(-4px,38px) rotate(-118deg)}55%{transform:none;opacity:1}85%,100%{transform:translate(26px,-18px) rotate(120deg);opacity:0}}
+  @keyframes heave{0%,20%{transform:translateY(8px)}45%,70%{transform:translate(4px,-20px)}100%{transform:translateY(8px)}}
+  @keyframes scatter{0%,22%{transform:translateY(46px) scale(.4);opacity:0}30%{opacity:1}65%{transform:none;opacity:1}100%{transform:translateY(34px) rotate(50deg);opacity:0}}
+
+  .art-shock .flesh{animation:quiver .08s infinite alternate linear}
+  .art-shock .bones{animation:bones 1.6s infinite steps(1)}
+  .art-shock .bolts{animation:twinkle .8s infinite ease-in-out}
+  @keyframes bones{0%{opacity:0}30%{opacity:1}55%{opacity:0}75%{opacity:1}92%{opacity:0}}
+
+  .art-peek .spy{animation:peek 2.8s infinite cubic-bezier(.4,0,.2,1);transform-origin:60px 112px}
+  .art-peek .look{animation:shifty 2.8s infinite steps(1)}
+  .art-peek .grip{animation:grip 2.8s infinite cubic-bezier(.4,0,.2,1)}
+  @keyframes peek{0%,8%{transform:scale(.4)}30%,82%{transform:none}94%,100%{transform:scale(.4)}}
+  @keyframes grip{0%,4%{transform:translateY(24px);opacity:0}14%,88%{transform:none;opacity:1}98%,100%{transform:translateY(24px);opacity:0}}
+  @keyframes shifty{0%{transform:none}38%{transform:translateX(-4px)}52%{transform:translateX(4px)}66%{transform:none}}
+
+  .art-nidra .head{animation:doze 2.6s infinite ease-in-out;transform-origin:60px 100px}
+  .art-nidra .bubble{animation:snore 2.6s infinite ease-in-out;transform-origin:66px 82px}
+  .art-nidra .zed{animation:zed 2.6s infinite ease-out}
+  .art-nidra .zed-b{animation-delay:-1.8s}.art-nidra .zed-c{animation-delay:-.9s}
+  @keyframes doze{0%,100%{transform:none}50%{transform:rotate(8deg) translateY(4px)}}
+  @keyframes snore{0%,100%{transform:scale(.25)}50%{transform:scale(1.25)}}
+  @keyframes zed{0%{transform:translate(-8px,12px);opacity:0}40%{opacity:1}100%{transform:translate(4px,-8px);opacity:0}}
 }

@@ -120,6 +120,47 @@ const ART = {
   // Slowly closer, never convinced.
   doubt: [group('head', face, `<g fill="#fff" ${line}><path d="M34 59h23q0 13-11 13T34 59ZM63 59h23q0 13-11 13T63 59Z"/></g>`, group('look', `<g fill="${INK}"><circle cx="50" cy="64" r="4.5"/><circle cx="79" cy="64" r="4.5"/></g>`), path('M33 57l25 1M62 52q12-9 25-2'), path('M48 85q11-4 23 2'), band),
     group('marks', `<g fill="${RED}" font-family="sans-serif" font-weight="900" font-size="30"><text x="2" y="28">?</text><text x="102" y="24">?</text></g>`), group('chin', at(66, 103, fist, -8))],
+
+  // One slow twirl says enough.
+  meesam: [head(path('M37 50l17 5M83 50l-17 5'), dots, path('M50 88q10 5 20 0'),
+    group('left', path('M60 76q-9-8-19-1-9 6-16-5 1 18 17 17 13-1 18-11Z', INK)), group('right', path('M60 76q9-8 19-1 9 6 16-5-1 18-17 17-13-1-18-11Z', INK))),
+    group('twirl', at(101, 74, fist, 25))],
+  // He does not look back.
+  sumo: [group('blast', path('M60 6l9 17 18-12-3 21 24-1-17 17 19 12-23 6 7 21-23-9-11 20-11-20-23 9 7-21-23-6 19-12L12 31l24 1-3-21 18 12Z', '#ff7a1f') + path('M60 26l6 13 14-5-5 14 14 7-15 6 3 14-17-8-17 8 3-14-15-6 14-7-5-14 14 5Z', '#ffc226')),
+    group('car', at(88, 26, path('M-24 6v-10l9-2 6-11h22l8 11 4 2v10Z', '#f4f4ef') + path('M-7-7l4-7h6v7ZM7-7v-7h5l5 7Z', '#48b7e8') + `<g fill="${INK}"><circle cx="-13" cy="7" r="6.5"/><circle cx="14" cy="7" r="6.5"/></g>`)),
+    group('hero', path('M44 116q0-22 16-22t16 22Z', RED), `<g transform="translate(18 26) scale(.7)">${face}${path('M31 53h58l-3 11q-2 8-12 8-9 0-12-13h-4q-3 13-12 13-10 0-12-8Z', INK)}${path('M48 82q13 4 24-3')}${band}</g>`)],
+  // Coronation, by himself, for himself.
+  raju: [head(shut, smile, cheeks), group('crown', path('M30 42L24 10l19 14L60 2l17 22 19-14-6 32Z', '#ffc226') + path('M31 34h58', 'none', `style="stroke:${RED};stroke-width:5"`) + `<g fill="#d81e5b" ${line}><circle cx="60" cy="6" r="5"/><circle cx="25" cy="12" r="4"/><circle cx="95" cy="12" r="4"/></g>`),
+    group('robe', path('M22 114q4-18 20-19 18 9 36 0 16 1 20 19Z', RED) + '<path d="M26 112h68" stroke="#fff" stroke-width="7" stroke-dasharray="7 5"/>')],
+  // Ticket price: worth it.
+  paisa: [head(path('M31 53h58l-3 11q-2 8-12 8-9 0-12-13h-4q-3 13-12 13-10 0-12-8Z', '#1fa65a'), path('M44 76h32q-3 14-16 14T44 76Z', '#fff'), cheeks),
+    ...[['a', 20, 20, -18], ['b', 60, 14, 10], ['c', 100, 22, 24], ['d', 14, 66, 14], ['e', 106, 70, -16]].map(([name, x, y, turn]) => group(`note note-${name}`, at(x, y, path('M-13-7h26V7h-26Z', '#7fd19b') + '<circle r="4" fill="#1fa65a"/>', turn)))],
+  // The ball is somebody else's problem now.
+  sixer: [group('ball', at(22, 22, `<circle r="9" fill="#c71f3f" ${line}/><path d="M-4-7q5 7 0 14" fill="none" stroke="#fff" stroke-width="2.5"/>`)), group('trail', '<path d="M30 32l30 32M22 36l22 26M36 26l28 24" stroke="#f29d1f" stroke-width="4" stroke-linecap="round" stroke-dasharray="9 7"/>'),
+    `<g transform="translate(24 24) scale(.8)">${head(shut, grin)}</g>`, group('bat', path('M56 104l8-8 7 7-8 8Z', RED) + path('M64 96L88 60q6-6 12-1t2 13L72 103Z', '#e2b578') + at(62, 103, fist, 40))],
+  // No plan for landing.
+  rocket: [group('stars', at(14, 20, star), at(104, 90, star), at(18, 92, star)),
+    group('ship', '<g transform="rotate(38 60 60)">' + group('jet', path('M48 92q-6 14 12 27 18-13 12-27Z', '#ff7a1f') + path('M54 92q-2 8 6 15 8-7 6-15Z', '#ffc226')) + path('M38 70L20 92l20 1M82 70l18 22-20 1', RED) + path('M60-6q28 24 24 66 0 18-6 32H42q-6-14-6-32Q32 18 60-6Z', '#fff6e0') + path('M60-6q13 11 19 26H41Q47 5 60-6Z', RED) + '<g transform="translate(29 23) scale(.52)">' + face + wide + `<g fill="${INK}"><circle cx="46" cy="60" r="4"/><circle cx="74" cy="60" r="4"/></g>` + grin + '</g></g>')],
+  // Nobody is thinking about the game any more.
+  biryani: [group('steam', path('M38 26q-6-7 0-13t0-12M60 24q-6-7 0-13t0-12M82 26q-6-7 0-13t0-12', 'none', 'style="stroke:#f29d1f"')), '<g transform="translate(6 -4) scale(.9)">' + head(...[46, 74].map((x) => at(x, 60, path('M0 8q-13-8-8-14 4-4 8 2 4-6 8-2 5 6-8 14Z', '#d81e5b'))), grin) + '</g>', group('drool', at(76, 82, drop)),
+    group('pot', path('M20 90q10-14 40-14t40 14Z', '#fff') + '<g stroke-width="4" stroke-linecap="round"><path d="M34 85l6-3M56 81l6 2M80 85l5 2" stroke="#f29d1f"/><path d="M46 86l5-3M70 82l5 4" stroke="#1fa65a"/></g>' + path('M16 90h88l-8 24H24Z', '#b5532a') + path('M24 100h72', 'none', 'style="stroke:#ffc226"'))],
+  // For the saddest hand ever dealt.
+  bgm: [head(path('M38 53l15-5M82 53l-15-5'), path('M39 63q8 6 15 0M66 63q8 6 15 0'), path('M50 82q10-6 20 0')), group('tear', at(43, 76, drop)), group('violin', at(84, 96, path('M-14-4q-9-1-9 8t10 9q3-3 9 0 12 1 13-8t-10-9q-4 4-13 0Z', '#b5532a') + path('M8 4L26-6'), -8)),
+    group('bow-arm', path('M40 104L104 86', 'none', 'style="stroke-width:3"') + at(36, 104, fist, 15)), group('tunes', `<g fill="${RED}"><path d="M106 60V42l8 4" fill="none" stroke="${RED}" stroke-width="4"/><ellipse cx="102" cy="61" rx="5.5" ry="4"/></g>`)],
+  // Game over, says the table.
+  tableflip: [`<g transform="translate(-10 20) scale(.85)">${head(path('M37 50l17 7M83 50l-17 7'), tight, wail)}</g>`, group('arm-a', at(50, 98, palm, 50)), group('arm-b', at(76, 82, palm, 50)),
+    group('table', at(92, 52, path('M-26-4h52v9h-52Z', '#8a4a1c') + path('M-19 5v20M19 5v20', 'none', 'style="stroke-width:6"'), 118)),
+    ...[['a', 52, 18, -20], ['b', 76, 10, 15], ['c', 108, 12, 40]].map(([name, x, y, turn]) => group(`card card-${name}`, at(x, y, path('M-7-10H7v20H-7Z', '#fff6e0') + '<circle r="3" fill="#a3122f"/>', turn)))],
+  // Do not touch the wire.
+  shock: [group('bolts', path('M14 14l14 14-9 3 12 15-20-14 9-4ZM106 14L92 28l9 3-12 15 20-14-9-4Z', '#ffc226')),
+    group('flesh', face, `<g fill="#fff" ${line}><circle cx="45" cy="58" r="10"/><circle cx="75" cy="58" r="10"/></g><g fill="${INK}"><circle cx="45" cy="58" r="3"/><circle cx="75" cy="58" r="3"/></g>`, path('M42 82l6-6 6 6 6-6 6 6 6-6 6 6'), path('M28 46l-5-17 14 7 3-18 12 13 8-17 8 17 12-13 3 18 14-7-5 17Q60 32 28 46Z', INK)),
+    group('bones', `<circle cx="60" cy="62" r="37" fill="#1d1147" stroke="#48b7e8" stroke-width="4"/>`, '<path d="M60 34q26 0 26 24 0 12-9 16v12H43V74q-9-4-9-16 0-24 26-24Z" fill="#fff"/><g fill="#1d1147"><circle cx="49" cy="59" r="7"/><circle cx="71" cy="59" r="7"/><path d="M60 67l4 7h-8Z"/></g><path d="M52 78v8M60 78v8M68 78v8" stroke="#1d1147" stroke-width="3"/>')],
+  // The wall has eyes.
+  peek: [group('spy', face, `<g fill="#fff" ${line}><ellipse cx="46" cy="56" rx="9" ry="10"/><ellipse cx="74" cy="56" rx="9" ry="10"/></g>`, group('look', `<g fill="${INK}"><circle cx="46" cy="58" r="4.5"/><circle cx="74" cy="58" r="4.5"/></g>`), band),
+    group('wall', path('M4 74h112v40H4Z', '#c8643c') + path('M4 94h112M32 74v20M66 74v20M98 74v20M18 94v20M50 94v20M84 94v20', 'none', 'style="stroke-width:3"')), group('grip', at(24, 74, palm), at(96, 74, `<g transform="scale(-1 1)">${palm}</g>`))],
+  // Wake him when it is his turn.
+  nidra: [head(path('M39 60q7 7 15 0M66 60q7 7 15 0'), `<ellipse cx="60" cy="82" rx="7" ry="6" fill="#7a0b23" ${line}/>`, cheeks), group('bubble', `<circle cx="74" cy="78" r="12" fill="#bfe8fa" fill-opacity=".85" stroke="#48b7e8" stroke-width="3"/><path d="M68 74q2-4 6-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`),
+    ...[['a', 88, 34, .8], ['b', 98, 20, 1.1], ['c', 108, 4, 1.4]].map(([name, x, y, size]) => group(`zed zed-${name}`, `<g transform="translate(${x} ${y}) scale(${size})">${path('M-5-5H5L-5 6H5', 'none', 'style="stroke:#0d6f73"')}</g>`)), path('M20 112q4-16 40-16t40 16Z', '#8d5bd6')],
 };
 
 export function drawEmote(id) {
