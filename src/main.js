@@ -3,11 +3,13 @@ import '@fontsource-variable/baloo-tammudu-2';
 import '@fontsource/hind-guntur/latin-500.css';
 import '@fontsource/hind-guntur/latin-700.css';
 import './style.css';
+import './emotes.css';
 import homeArt from './home.svg?raw';
 import { createCard, hasPhoto, preloadPhotos } from './cards.js';
 import { animate, snapshot } from './motion.js';
 import { aim, pointer, seatStyle } from './tabletop.js';
 import qrcode from 'qrcode-generator';
+import { emoteBar, emotesOn, onSend, seatEmotes, setEmotes, showEmote, suggestEmotes } from './emotes.js';
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS } from './cast.js';
@@ -108,9 +110,19 @@ function onView({ clock, options, ...next }) {
     if (next.hint.card) selected = next.hint.card;
   }
   signalTurn(next.phase === 'playing' && next.turn === next.me, view?.phase === 'playing' && view.turn === view.me && view.turnNo === next.turnNo);
+  suggestEmotes(view, next);
   view = next;
   render();
 }
+function onEmote(from, emote) {
+  const player = view?.players[from];
+  if (player && view.phase !== 'lobby') showEmote(from, emote, from === view.me ? 'You' : player.name);
+}
+onSend((emote) => {
+  if (!view || !session?.emote(emote)) return false;
+  if (!isHost()) onEmote(view.me, emote); // the host's own comes back by itself
+  return true;
+});
 const onError = (message) => { busy = false; toast(message); render(); };
 const onStatus = (next) => { if (next !== status) { status = next; render(); } };
 function onTaken() {
@@ -165,8 +177,8 @@ async function open(start) {
   render();
 }
 
-const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, onError, onRefused, onStatus }));
-const host = (name, saved, screen) => open(() => hostRoom({ name, saved, screen, onView, onError, onStatus, onTaken }));
+const guest = (code, name, id) => open(() => joinRoom({ code, name, id, onView, onEmote, onError, onRefused, onStatus }));
+const host = (name, saved, screen) => open(() => hostRoom({ name, saved, screen, onView, onEmote, onError, onStatus, onTaken }));
 // Whether this device runs the room: as the first player, or as a screen that holds no cards.
 const isHost = () => (view.screen ? view.me < 0 : view.me === 0);
 
@@ -496,12 +508,14 @@ function table() {
     place(tabletop,
       h('ul', { class: 'players' }, view.players.map((p, i) => h('li', {
         class: `${i === view.turn ? 'turn' : ''}${p.online ? '' : ' offline'}${p.place ? ' done' : ''}`,
+        'data-seat': i,
         style: seatStyle(i, view.me, view.players.length),
         'aria-current': i === view.turn ? 'true' : null,
       },
       h('span', {}, i === view.me ? 'You' : `${p.name}${p.left ? ' (left)' : ''}`), h('b', {}, p.place ? ordinal(p.place) : String(p.cards))))),
       pointer,
-      h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle]))),
+      h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
+      emoteBar(view)),
     last && lastLine,
     alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
@@ -510,21 +524,54 @@ function table() {
     historyBox,
     view.used.length > 0 && usedBox,
     h('button', { class: 'link', id: 'sound', onclick: () => { setSound(!soundOn()); render(); } }, soundOn() ? 'Turn sound: on' : 'Turn sound: off'),
+    h('button', { class: 'link', id: 'emotes', onclick: () => { setEmotes(!emotesOn()); render(); } }, emotesOn() ? 'Reactions: on' : 'Reactions: off'),
     h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
 }
 
+const CROWN = '<svg viewBox="0 0 48 34"><path d="M4 30L1 8L14 17L24 2L34 17L47 8L44 30Z"/></svg>';
+
+// Kept while the ranking stays the same, so that a redraw does not interrupt its entrance.
+let stand = { key: '', nodes: [] };
+
+function podium(ranked) {
+  const key = JSON.stringify([view.code, view.turnNo, ranked.map(({ p, i }) => [i, p.name, p.place])]);
+  if (stand.key !== key) {
+    const top = ranked.filter(({ p }) => p.place && p.place <= PLACES).slice(0, 5); // ties can add a step or two
+    const steps = top.map(({ p, i }) => {
+      const crown = h('div', { class: 'crown' });
+      if (p.place === 1) crown.innerHTML = CROWN;
+      return h('li', { class: 'podium-step', 'data-place': p.place },
+        crown, h('span', { class: 'podium-name', 'data-seat': i }, i === view.me ? 'You' : p.name), h('div', { class: 'podium-block' }, h('b', {}, ordinal(p.place))));
+    });
+    // Second place stands on the left, first in the centre and third on the right.
+    stand = {
+      key,
+      nodes: [
+        h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
+        h('ol', { class: 'podium', 'aria-label': 'Podium' }, [steps[1], steps[0], ...steps.slice(2)].filter(Boolean)),
+      ],
+    };
+  }
+  return stand.nodes;
+}
+
+const overScreen = h('section', { class: 'screen over' });
+
 function over() {
-  return h('section', { class: 'screen over' },
-    h('h2', { class: 'winner' }, `${view.winner} ${view.winner.includes(' and ') ? 'win' : 'wins'}!`),
-    view.middle && createCard(CAST[view.middle]),
-    h('ul', { class: 'players' }, [...view.players].sort((a, b) => (a.place || 99) - (b.place || 99)).map((p) => h('li', {},
-      h('span', {}, p.place <= PLACES ? `${['🥇', '🥈', '🥉'][p.place - 1]} ${ordinal(p.place)} · ${p.name}` : p.name),
-      h('small', {}, `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left`), h('b', {}, wins(p)), p.ready && h('small', { class: 'is-ready' }, 'Ready ✓')))),
-    h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))),
+  const ranked = view.players.map((p, i) => ({ p, i })).sort((a, b) => (a.p.place || 99) - (b.p.place || 99));
+  overScreen.classList.toggle('board', isHost() && Boolean(view.screen));
+  return place(overScreen,
+    ...podium(ranked),
+    h('ol', { class: 'players', 'aria-label': 'Full ranking' }, ranked.map(({ p, i }) => h('li', { class: i === view.me ? 'me' : '', 'data-seat': i },
+      h('strong', {}, p.place ? ordinal(p.place) : '–'), h('span', {}, i === view.me ? `${p.name} (you)` : p.name),
+      p.ready && h('small', { class: 'is-ready' }, 'Ready ✓'),
+      h('small', {}, p.left ? 'left' : p.cards ? `${p.cards} ${p.cards === 1 ? 'card' : 'cards'} left` : 'no cards left'), h('b', {}, wins(p))))),
+    emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
-    h('button', { class: 'link', onclick: leave }, 'Leave room'));
+    h('button', { class: 'link', onclick: leave }, 'Leave room'),
+    h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
 }
 
 const STATUS = {
@@ -546,6 +593,7 @@ function render() {
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
   aim();
   animate(app, before, view);
+  seatEmotes();
 }
 
 // Another tab started or finished a game.

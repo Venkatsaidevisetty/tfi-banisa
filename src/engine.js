@@ -64,12 +64,14 @@ export function removePlayer(game, id, random = Math.random) {
 export function returnPlayer(game, id, random = Math.random) {
   const player = game.players.find((p) => p.id === id);
   if (!player?.left) return;
+  const waiting = playing(game).length < 2; // nobody was drawn for while there was no one to play against
   player.left = false;
   note(game, `${player.name} is back.`);
-  // If everyone had gone, the turn may still be with someone who has not come back.
-  if (game.phase !== 'playing' || playing(game).length > 2) return;
-  if (game.players[game.turn].left) nextTurn(game);
-  settle(game, random);
+  if (game.phase !== 'playing') return;
+  // If everyone had left, the turn may still be with someone who is away.
+  const away = game.players[game.turn].left;
+  if (away) nextTurn(game);
+  if (away || waiting) settle(game, random);
 }
 
 export function shuffle(list, random = Math.random) {
