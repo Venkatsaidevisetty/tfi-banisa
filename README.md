@@ -15,6 +15,7 @@ Play: https://subhash928.github.io/tfi-banisa/
   If nobody at the table can match, a new middle card turns up instead and nobody draws.
 - Each movie works once per game, unless the host allows repeats.
 - The game goes on until 1st, 2nd and 3rd place are decided.
+- Leave and you can come back to your hand, with a card added for each turn you missed. If only one player is left for 2 minutes, they win.
 - Before dealing, the host can choose a preset, Custom or No limit for each timer.
   - Time per turn (1–600 seconds). Run out of time and you draw a card, unless you were just given one.
   - Game ends after (1–180 minutes). Places go to the fewest cards.
@@ -40,5 +41,6 @@ Movies and casts are in `src/movies.js`, taken from the Cast sections of English
     npm run dev
     npm test              # game rules and data
     node test/e2e.js      # full three-player game in Chrome (BROWSER=webkit for Safari's engine)
+    node test/connect.js  # rooms of 2 to 8, reloads, lost signal, sleeping phones (BROWSER=webkit too)
     python3 scripts/build_titles.py   # after src/movies.js changes
     scripts/deploy.sh     # publish to GitHub Pages

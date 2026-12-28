@@ -14,7 +14,7 @@ import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './limits.js';
-import { warmUp, hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
+import { ROOM_CLOSED, warmUp, hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -87,7 +87,23 @@ function resetMove() {
   form = null;
 }
 
-function onView({ clock, options, ...next }) {
+// A redraw replaces buttons, and a tap on a button that is replaced under the finger is lost. News from the
+// room therefore waits until the finger is lifted, but never for long.
+const news = [];
+let pressed = false;
+let lift;
+function lifted() {
+  clearTimeout(lift);
+  pressed = false;
+  news.splice(0).forEach((show) => show());
+}
+document.addEventListener('pointerdown', () => { pressed = true; clearTimeout(lift); lift = setTimeout(lifted, 1000); }, true);
+// The click comes just after the finger is lifted, and has done its work by the time it gets here. A scroll has none.
+document.addEventListener('click', lifted);
+['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { clearTimeout(lift); lift = setTimeout(lifted, 60); }, true));
+const afterTap = (show) => (...args) => { if (pressed) news.push(() => show(...args)); else show(...args); };
+
+const onView = afterTap(({ clock, options, ...next }) => {
   if (!view) seenOptions = null;
   const reset = loadOptions(options);
   const ends = (left) => (left == null ? null : Date.now() + left);
@@ -110,7 +126,7 @@ function onView({ clock, options, ...next }) {
   suggestEmotes(view, next);
   view = next;
   render();
-}
+});
 function onEmote(from, emote) {
   const player = view?.players[from];
   if (player && view.phase !== 'lobby') showEmote(from, emote, from === view.me ? 'You' : player.name);
@@ -120,9 +136,10 @@ onSend((emote) => {
   if (!isHost()) onEmote(view.me, emote); // the host's own comes back by itself
   return true;
 });
-const onError = (message) => { busy = false; toast(message); render(); };
-const onStatus = (next) => { if (next !== status) { status = next; render(); } };
+const onError = afterTap((message) => { busy = false; toast(message); render(); });
+const onStatus = afterTap((next) => { if (next !== status) { status = next; render(); } });
 function onTaken() {
+  news.length = 0;
   session = null;
   view = null;
   status = '';
@@ -133,9 +150,13 @@ function onTaken() {
   toast('This room is now running in another tab.');
 }
 
-function leave() {
-  if (session && view && !isHost()) rememberLeft(session.code, session.id);
-  if (session) markGame(session.code, false);
+// The seat in a running game can be taken again, so leaving one does not open the cast list. The lock runs
+// out by itself if the player never returns.
+function leave({ ended = false } = {}) {
+  news.length = 0;
+  // Before the first answer there is no view, but the seat may be one this browser already had.
+  if (session && (view ? !isHost() : savedSeat(localStorage)?.id === session.id)) rememberLeft(session.code, session.id);
+  if (session && (ended || !view || view.phase !== 'playing' || isHost())) markGame(session.code, false);
   session?.close();
   forgetSeat();
   session = null;
@@ -155,7 +176,7 @@ function onRefused(message) {
     guest(past.code, past.name, past.id);
     return;
   }
-  leave();
+  leave({ ended: message === ROOM_CLOSED });
   toast(message);
 }
 
@@ -199,10 +220,17 @@ function home() {
     if (code.value.trim().length !== 5) return toast('Room codes have 5 characters.');
     const room = code.value.trim().toUpperCase();
     if (!possibleCode(room)) return toast('That code has a letter or number we never use, such as O, I, L, 0 or 1. Check it with the host.');
-    guest(room, value, takeLeftId(room));
+    // The link opened again in a new tab leads back to this browser's seat, not to a second one. A screen
+    // that runs the room has no seat, so someone can still play in another tab next to it.
+    const seat = savedSeat(localStorage);
+    if (seat && seatCode(seat) === room && !seat.game?.screen) return rejoin(seat);
+    guest(room, value, leftId(room));
   };
   const create = () => { const value = named(); if (value) host(value); };
-  const canRejoin = past && (!invited || invited === (past.game?.code || past.code));
+  const rejoin = (seat) => (seat.host ? host(null, seat) : guest(seat.code, seat.name, seat.id));
+  // This page may have been open for a while, so take the game as it is now.
+  const rejoinPast = () => { const now = savedSeat(localStorage); rejoin(seatCode(now) === seatCode(past) ? now : past); };
+  const canRejoin = past && (!invited || invited === seatCode(past));
 
   return h('section', { class: 'screen home' }, picture(), h('div', { class: 'home-main' },
     h('h1', { class: 'logo' }, 'TFI Banisa'),
@@ -216,8 +244,8 @@ function home() {
       !invited && h('button', { class: 'link', id: 'big-screen', disabled: busy, onclick: () => host(null, null, true) },
         'Use this screen as the table (everyone plays on phones)'),
       !invited && h('div', { class: 'row' }, code, h('button', { disabled: busy, onclick: join }, 'Join')),
-      canRejoin && h('button', { class: 'link', disabled: busy, onclick: () => (past.host ? host(null, past) : guest(past.code, past.name, past.id)) },
-        `Rejoin room ${past.game?.code || past.code}`),
+      canRejoin && h('button', { class: 'link', disabled: busy, onclick: rejoinPast },
+        `Rejoin room ${seatCode(past)}`),
       invited && h('button', { class: 'link', onclick: () => { setUrl(''); render(); } }, 'Start my own room instead')),
     h('details', { class: 'rules' },
       h('summary', {}, 'How to play'),
@@ -229,6 +257,7 @@ function home() {
         h('li', {}, 'None of your cards can match the middle one? You draw a card automatically. If that one matches you can play it, otherwise your turn passes. If nobody at the table can match, a new middle card turns up instead.'),
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
+        h('li', {}, 'Leave and you can come back to your hand, with a card added for each turn you missed. If only one player is left for 2 minutes, they win.'),
         h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card, unless you were just given one. When the game time is up, places go to the fewest cards.'),
         h('li', {}, `The game checks against ${__FILMS__} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
     castLocked()
@@ -311,7 +340,16 @@ function readyLine() {
   const text = view.dealing ? 'Everyone is ready. Dealing…'
     : seated.length < 2 ? 'Waiting for at least 2 players…'
       : `${count} of ${seated.length} ready. The cards are dealt when everyone is.`;
-  return h('p', { class: 'hint ready-line', role: 'status' }, text);
+  const changed = view.optionsBy && !count && `${view.optionsBy} changed the settings.`;
+  return h('p', { class: 'hint ready-line', role: 'status' }, [changed, text].filter(Boolean).join(' '));
+}
+
+// For players who cannot change the settings, so that nobody is dealt into a game they did not expect.
+function settingsLine() {
+  if (canSet()) return null;
+  const o = shownOptions(); // loadOptions keeps these as the host set them
+  return h('p', { class: 'hint settings-line' }, [`${o.handSize} cards each`, o.turnSeconds ? `${o.turnSeconds} seconds a turn` : 'no turn limit',
+    o.gameMinutes ? `${o.gameMinutes} minute game` : 'no game limit', o.reuse && 'movies can repeat', o.tamil && 'with Tamil stars'].filter(Boolean).join(', '));
 }
 
 const wins = (p) => `${p.wins} ${p.wins === 1 ? 'win' : 'wins'}`;
@@ -380,6 +418,7 @@ function lobby() {
       amHost && !p.host && h('button', { class: 'link', 'aria-label': `Remove ${p.name}`, onclick: () => session.remove(p.name) }, 'Remove')))),
     view.me >= 0 && readyButton("I'm ready"),
     readyLine(),
+    settingsLine(),
     canSet()
       ? h('form', { class: 'panel', onsubmit: (e) => {
         e.preventDefault();
@@ -389,7 +428,7 @@ function lobby() {
         amHost && h('button', { class: 'link', id: 'start', disabled: view.players.length < 2, type: 'submit' }, 'Deal now without waiting'),
         amHost && h('p', { class: 'hint' }, board ? 'Keep this window open: this screen runs the game.' : 'Keep this tab open: your phone runs the game.'))
       : null,
-    h('button', { class: 'link', onclick: leave }, 'Leave room'));
+    h('button', { class: 'link', onclick: () => leave() }, 'Leave room'));
 }
 
 // The movie box lives through redraws, so typing, the cursor and the iPhone keyboard are never disturbed.
@@ -522,8 +561,8 @@ function table() {
     view.notice && h('p', { class: 'hint-text notice', role: 'status' }, view.notice),
     view.players[view.me]?.place && h('p', { class: 'hint-text' }, `You finished ${ordinal(view.players[view.me].place)}. The others are playing for the remaining places.`),
     mine && view.hint && h('p', { class: 'hint-text' }, view.hint.text),
-    amHost && !mine && (!view.turnSeconds || !current.online) && h('div', { class: 'host-row' },
-      h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
+    amHost && !mine && (view.canSkip || !current.online) && h('div', { class: 'host-row' },
+      view.canSkip && h('button', { class: 'link', id: 'skip', onclick: () => session.skip(view.turnNo) }, `Skip ${current.name}`),
       !current.online && h('button', { class: 'link', onclick: () => session.remove(current.name) }, `Remove ${current.name}`)),
     !board && hand());
   return place(tableScreen,
@@ -540,7 +579,7 @@ function table() {
       h('div', { class: 'middle' }, picking && createCard(CAST[selected]), picking && h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), createCard(CAST[view.middle])),
       emoteBar(view)),
     last && lastLine,
-    alone && h('p', { class: 'hint' }, amHost ? 'Everyone else has left. They can come back with the same link.' : 'Everyone else has left.'),
+    alone && h('p', { class: 'hint' }, `Everyone else has left.${amHost ? ' They can come back with the same link.' : ''}${view.forfeit ? ' If nobody is back within 2 minutes, the game ends and the last player here wins.' : ''}`),
     alone && amHost && h('button', { class: 'primary', id: 'to-lobby', onclick: () => session.again() }, 'Back to the lobby'),
     handArea,
     deadlines?.game && gameClock,
@@ -548,7 +587,7 @@ function table() {
     view.used.length > 0 && usedBox,
     h('button', { class: 'link', id: 'sound', onclick: () => { setSound(!soundOn()); render(); } }, soundOn() ? 'Turn sound: on' : 'Turn sound: off'),
     h('button', { class: 'link', id: 'emotes', onclick: () => { setEmotes(!emotesOn()); render(); } }, emotesOn() ? 'Reactions: on' : 'Reactions: off'),
-    h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link.')) leave(); } }, 'Leave game'));
+    h('button', { class: 'link', id: 'leave', onclick: () => { if (confirm(amHost ? 'Leaving ends the game for everyone. Leave?' : 'Leave the game? You can come back with the same link, but each turn you miss adds a card.')) leave(); } }, 'Leave game'));
 }
 
 const CROWN = '<svg viewBox="0 0 48 34"><path d="M4 30L1 8L14 17L24 2L34 17L47 8L44 30Z"/></svg>';
@@ -592,9 +631,10 @@ function over() {
     emoteBar(view),
     view.me >= 0 && readyButton('Ready for the next game'),
     readyLine(),
+    settingsLine(),
     canSet() && settingsBox(),
     isHost() && h('button', { class: 'link', id: 'again', onclick: () => session.again() }, 'Back to the lobby'),
-    h('button', { class: 'link', onclick: leave }, 'Leave room'),
+    h('button', { class: 'link', onclick: () => leave() }, 'Leave room'),
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
 }
 
@@ -618,7 +658,7 @@ function render() {
   const focused = document.activeElement?.id;
   let screen;
   if (!view) screen = session
-    ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
+    ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: () => leave() }, 'Cancel'))
     : location.hash === '#cast' ? cast() : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
@@ -632,12 +672,15 @@ function render() {
 // Another tab started or finished a game.
 window.addEventListener('storage', (e) => { if (e.key === LOCK_KEY && !session && !view && !document.activeElement?.matches('input')) render(); });
 
+// The Back button can bring back an open cast list from before the game.
+window.addEventListener('pageshow', (e) => { if (e.persisted && !session && !view) render(); });
+
 window.addEventListener('hashchange', () => { if (!session && !view) { render(); window.scrollTo(0, 0); } });
 
 // Reloading the tab puts you back in your seat.
-const seat = savedSeat(sessionStorage);
+const seat = reloadedSeat();
 const invited = roomFromUrl();
-if (seat && (!invited || invited === (seat.game?.code || seat.code))) {
+if (seat && (!invited || invited === seatCode(seat))) {
   if (seat.host) host(null, seat); else guest(seat.code, seat.name, seat.id);
 } else render();
 refreshIfOld();

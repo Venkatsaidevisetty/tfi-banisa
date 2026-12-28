@@ -63,7 +63,9 @@ function keepAwake() {
 async function connect(url) {
   const { default: mqtt } = await loadMqtt();
   return new Promise((resolve, reject) => {
-    const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30 });
+    // Our own messages must not put off the relay check (reschedulePings), or a connection that died without
+    // closing, as when a phone moves from Wi-Fi to mobile data, is never noticed. This finds it within 15 seconds.
+    const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 1000, keepalive: 10, reschedulePings: false, queueQoSZero: false });
     const fail = () => { client.end(true); reject(new Error('Could not reach the game relay.')); };
     const timer = setTimeout(fail, 8000);
     client.once('connect', () => { clearTimeout(timer); reconnectOnReturn(client); resolve(client); });
@@ -71,7 +73,9 @@ async function connect(url) {
   });
 }
 
-const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: 1 });
+// Views, moves and pings are repeated anyway, so while offline they are dropped (QoS 0). Queued ones would all
+// arrive at once later and replay old states of the game. Only what is said once has to be kept (QoS 1).
+const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: ['leave', 'refused', 'options'].includes(message.type) ? 1 : 0 });
 
 // Emotes are sent once and never kept for later: a late one is worse than none.
 function sendEmote(client, topic, message) {
@@ -93,9 +97,9 @@ function listen(client, topic, handler) {
 function watchOffline(client, onOffline) {
   let timer = null;
   const check = () => {
-    clearTimeout(timer);
-    if (client.connected && navigator.onLine !== false) onOffline(false);
-    else timer = setTimeout(() => onOffline(true), OFFLINE_MS);
+    if (client.connected && navigator.onLine !== false) { clearTimeout(timer); timer = null; onOffline(false); }
+    // Every failed attempt to reconnect ends up here too, and must not start the wait again.
+    else timer ??= setTimeout(() => onOffline(true), OFFLINE_MS);
   };
   client.on('connect', check);
   client.on('close', check);
@@ -139,6 +143,8 @@ function hangUp(client) {
   setTimeout(() => client.end(true), 3000);
 }
 
+export const ROOM_CLOSED = 'The host closed the room.';
+
 export async function hostRoom({ name, saved, screen = false, onView, onEmote, onError, onStatus, onTaken }) {
   const engine = await loadEngine();
   let client;
@@ -166,7 +172,12 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     if (pid === id) onView(engine.viewFor(game, pid, online));
     else send(client, `${base}/p/${pid}`, { type: 'view', view: engine.viewFor(game, pid, online) });
   };
+  let closed = false;
+  // A host who was away has not heard the others. That does not make the others away.
+  const hearAll = () => game.players.forEach((p) => { if (!p.left) seen.set(p.id, Date.now()); });
+  if (saved) hearAll();
   const broadcast = () => {
+    if (closed) return; // guests saying goodbye must not bring the room back
     save({ host: true, id, game });
     // The others first: drawing this device's own screen takes longer than sending.
     game.players.forEach((p) => { if (p.id !== id) sendTo(p.id); });
@@ -193,7 +204,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'hint') error = engine.hint(game, from, message.turnNo);
     else if (message.type === 'ready') { engine.setReady(game, from, message.on); engine.readyTick(game); }
     // With a screen as host nobody sits at it, so any player sets up the game.
-    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options); }
+    else if (message.type === 'options') { if (from === id || game.screen) engine.setOptions(game, message.options, from); }
     else return;
     if (error) {
       if (from === id) onError(error);
@@ -201,21 +212,36 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     } else broadcast();
   }
 
+  // When the host last began to hear the players, after opening, waking or reconnecting.
+  let hearingSince = Date.now();
+  let caughtUp = Date.now();
   function catchUp() {
     if (!client.connected) return; // nobody draws cards while the host is offline
+    if (Date.now() - caughtUp > PING_MS * 2) hearingSince = Date.now();
+    caughtUp = Date.now();
+    const freed = Date.now() - hearingSince > engine.SILENT_MS && engine.giveUpOldSeats(game, id);
     const dealt = engine.readyTick(game);
-    if (engine.tick(game) || dealt) broadcast();
+    if (engine.tick(game) || dealt || freed) broadcast();
   }
 
   listen(client, `${base}/host`, (message) => {
+    if (closed) return;
     const from = message.id;
     if (typeof from !== 'string' || !/^[A-Z0-9]{20}$/.test(from) || from === id) return;
     seen.set(from, Date.now());
     catchUp(); // so that nobody is ever sent an old clock
-    const known = game.players.some((p) => p.id === from);
+    let known = game.players.some((p) => p.id === from);
+    if (!message.hidden) engine.heardFrom(game, from);
     if (message.type === 'leave') {
+      delete game.replaced?.[from];
       if (known) { engine.removePlayer(game, from); broadcast(); }
       return;
+    }
+    const replaced = game.replaced?.[from];
+    if (message.hidden && (replaced || game.players.find((p) => p.id === from)?.left)) return; // an old tab in the background
+    if (replaced && message.type !== 'join') {
+      known = !engine.addPlayer(game, from, replaced.name);
+      if (known) broadcast();
     }
     if (game.players.find((p) => p.id === from)?.left) { engine.returnPlayer(game, from); broadcast(); }
     if (message.type === 'join' && !known) {
@@ -227,7 +253,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     else if (message.type === 'emote') emote(from, message.emote);
     else apply(from, message);
   });
-  client.on('connect', broadcast);
+  client.on('connect', () => { hearingSince = Date.now(); hearAll(); broadcast(); });
   engine.tick(game); // a reload stops the clock for as long as it took
   const stopPings = every(PING_MS, broadcast);
   const stopClock = every(1000, catchUp);
@@ -261,19 +287,26 @@ export async function hostRoom({ name, saved, screen = false, onView, onEmote, o
     pass: (turnNo) => apply(id, { type: 'pass', turnNo }),
     hint: (turnNo) => apply(id, { type: 'hint', turnNo }),
     emote: (face) => emote(id, face),
-    skip(turnNo) { engine.skip(game, turnNo); broadcast(); },
+    skip(turnNo) {
+      if (!client.connected) return onError('You are offline, so you cannot skip anyone.');
+      const player = game.players[game.turn];
+      if (player) engine.skip(game, turnNo, Math.random, player.left || !online(player.id));
+      broadcast();
+    },
     again() { engine.backToLobby(game); broadcast(); },
     remove(name) {
       const player = game.players.find((p) => p.name === name);
       if (!player || player.id === id) return;
-      engine.removePlayer(game, player.id);
+      if (!client.connected) return onError('You are offline, so you cannot remove anyone.');
+      engine.removePlayer(game, player.id, Math.random, true);
       send(client, `${base}/p/${player.id}`, { type: 'refused', error: 'The host removed you from the game.' });
       broadcast();
     },
     close() {
+      closed = true;
       stop();
       game.players.filter((p) => p.id !== id)
-        .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: 'The host closed the room.' }));
+        .forEach((p) => send(client, `${base}/p/${p.id}`, { type: 'refused', error: ROOM_CLOSED }));
       hangUp(client);
     },
   };
@@ -289,7 +322,7 @@ export async function joinRoom({ code, name, id = newPlayerId(), onView, onEmote
   let offline = false;
   // The host is given time to answer after each connection.
   let since = Date.now();
-  const tell = (message) => send(client, `${base}/host`, { ...message, id });
+  const tell = (message) => send(client, `${base}/host`, { ...message, id, hidden: document.visibilityState === 'hidden' });
   listen(client, `${base}/p/${id}`, (message) => {
     if (closed) return;
     heard = Date.now();
@@ -344,17 +377,22 @@ function save(seat) {
 export function savedSeat(store) {
   try { return JSON.parse(store.getItem(KEY)); } catch { return null; }
 }
+export const seatCode = (seat) => seat?.game?.code || seat?.code;
+// The seat to go back to after a reload. If the host's game went on in another tab since, that is the newer one.
+export function reloadedSeat() {
+  const mine = savedSeat(sessionStorage);
+  const latest = savedSeat(localStorage);
+  return mine?.host && latest?.host && latest.id === mine.id && seatCode(latest) === seatCode(mine) ? latest : mine;
+}
 // After leaving, the same browser gets the same seat if it joins that room again.
 const LEFT_KEY = 'tfi-banisa-left';
 export function rememberLeft(code, id) {
   try { localStorage.setItem(LEFT_KEY, JSON.stringify({ code, id })); } catch { /* private mode */ }
 }
-export function takeLeftId(code) {
+export function leftId(code) {
   try {
     const left = JSON.parse(localStorage.getItem(LEFT_KEY));
-    if (left?.code !== code) return undefined;
-    localStorage.removeItem(LEFT_KEY);
-    return left.id;
+    return left?.code === code ? left.id : undefined;
   } catch { return undefined; }
 }
 export function forgetSeat() {

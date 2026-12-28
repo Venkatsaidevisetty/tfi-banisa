@@ -129,7 +129,7 @@ test('leaving the lobby frees the seat', () => {
   assert.equal(game.players.length, 2);
 });
 
-test('leaving mid-game passes over the player, who can come back to the same hand', () => {
+test('leaving mid-game passes over the player, who can come back to their hand and the turns they missed', () => {
   const game = room();
   engine.addPlayer(game, 'c', 'Chitra');
   engine.start(game);
@@ -147,7 +147,9 @@ test('leaving mid-game passes over the player, who can come back to the same han
   assert.equal(game.pile.length, pile + 1, 'a round of misses still counts the empty seat');
   assert.equal(engine.viewFor(game, 'a').players[1].left, true);
   engine.returnPlayer(game, 'b');
-  assert.deepEqual(game.players[1].hand, hand);
+  // One card for the turn they left on, one for the turn they missed.
+  assert.deepEqual(game.players[1].hand.slice(0, 5), hand);
+  assert.equal(game.players[1].hand.length, 7);
   engine.pass(game, 'c', game.turnNo);
   engine.pass(game, 'a', game.turnNo);
   assert.equal(game.turn, 1);
@@ -266,7 +268,7 @@ test('the clock stands still while the host is asleep or alone', () => {
   engine.tick(game, 3600000);
   assert.equal(game.phase, 'playing');
   assert.deepEqual(engine.viewFor(game, 'a').clock, { turn: 30000, game: 600000 });
-  engine.removePlayer(game, 'b');
+  engine.removePlayer(game, 'b', Math.random, true);
   wait(game, 700);
   assert.equal(game.phase, 'playing');
 });
@@ -651,4 +653,29 @@ test('the turn clock runs on when a background host is only woken now and then, 
   engine.tick(game, 331000);
   assert.equal(left(), 59000);
   assert.equal(game.turnNo, turnNo);
+});
+
+test('an old seat of the same name is given up, but nothing is handed over', () => {
+  const game = engine.createGame('TEST1');
+  engine.addPlayer(game, 'h', 'Host', 0);
+  engine.addPlayer(game, 'v', 'Vicky', 0);
+  game.players[1].wins = 2;
+  engine.addPlayer(game, 'w', ' vicky', 5000);
+  engine.heardFrom(game, 'w', 20000);
+  engine.heardFrom(game, 'v', 10000);
+  assert.equal(engine.giveUpOldSeats(game, 'h', 20000), false, 'too early');
+  engine.heardFrom(game, 'w', 27000);
+  assert.equal(engine.giveUpOldSeats(game, 'h', 27000), true);
+  assert.deepEqual(game.players.map((p) => p.id), ['h', 'w']);
+  assert.equal(game.players[1].wins, undefined);
+  engine.addPlayer(game, 'v', 'Vicky', 30000);
+  assert.equal(game.players[2].wins, 2);
+  // The host's own seat runs the room and is never given up.
+  engine.addPlayer(game, 'x', 'Host', 30000);
+  engine.heardFrom(game, 'x', 60000);
+  assert.equal(engine.giveUpOldSeats(game, 'h', 60000), false);
+  // Neither is that of someone who was there at the same time as their namesake.
+  engine.heardFrom(game, 'w', 50000);
+  engine.heardFrom(game, 'v', 90000);
+  assert.equal(engine.giveUpOldSeats(game, 'h', 90000), false);
 });
