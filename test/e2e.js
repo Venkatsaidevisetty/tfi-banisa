@@ -173,6 +173,8 @@ try {
         await p.waitForFunction(() => {
           const middle = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
           const arrow = document.querySelector('.pointer svg');
+          // A busy test browser may not have drawn the turn yet, so jump to where it ends.
+          document.querySelector('.pointer')?.getAnimations().forEach((turning) => turning.finish());
           if (!arrow) return Boolean(document.querySelector('.over'));
           const [x, y] = middle(arrow);
           const away = (el) => { const [a, b] = middle(el); return Math.hypot(a - x, b - y); };

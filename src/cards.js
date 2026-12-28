@@ -45,14 +45,28 @@ const photoUrl = (id) => PHOTOS[id] || CREDITS[id]?.src;
 export const hasPhoto = (id) => Boolean(photoUrl(id));
 const ready = new Set(); // photos already loaded once, so redrawn cards do not flicker
 
-let preloading = false;
-export function preloadPhotos() {
-  if (preloading) return;
-  preloading = true;
-  for (const [id, url] of Object.entries(PHOTOS)) {
+// Fetches the photos of the cards in play a few at a time and at low priority, so that they never hold up
+// the game's messages or the cards already on screen.
+const AT_ONCE = 4;
+const asked = new Set();
+const queue = [];
+let loading = 0;
+export function preloadPhotos(ids) {
+  for (const id of ids) {
+    if (!PHOTOS[id] || asked.has(id)) continue;
+    asked.add(id);
+    queue.push(id);
+  }
+  while (loading < AT_ONCE && queue.length) {
+    const id = queue.shift();
+    if (ready.has(id)) continue;
+    loading++;
     const img = new Image();
-    img.onload = () => ready.add(id);
-    img.src = url;
+    const done = () => { loading--; preloadPhotos([]); };
+    img.onload = () => { ready.add(id); done(); };
+    img.onerror = done;
+    img.fetchPriority = 'low';
+    img.src = PHOTOS[id];
   }
 }
 
@@ -64,7 +78,7 @@ function hash(s) {
 }
 
 const FONTS = {
-  te: '400 100px Ramabhadra, "Baloo Tammudu 2 Variable", sans-serif',
+  te: '400 100px Ramabhadra, sans-serif',
   en: '800 100px "Baloo Tammudu 2 Variable", "Arial Black", sans-serif',
 };
 const pen = document.createElement('canvas').getContext('2d');
@@ -95,7 +109,10 @@ function fit(el, text, font, { lines, width, height, leading, max }) {
     el.replaceChildren(...best.split.map(l => span('line', l)));
   };
   draw();
-  if (!document.fonts.check(font, text)) document.fonts.load(font, text).then(draw, () => {});
+  // Only the first family and no spaces. A fallback, or a space, would download font files nobody needs.
+  const [first] = font.split(',');
+  const letters = text.replace(/\s/g, '');
+  if (!document.fonts.check(first, letters)) document.fonts.load(first, letters).then(draw, () => {});
 }
 
 const span = (cls, text) => {

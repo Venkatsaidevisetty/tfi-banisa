@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { emoteGate, fitting, isEmote, newEntries, EMOTES } from '../src/emote-list.js';
 
 const log = (...texts) => texts.map((t) => (typeof t === 'string' ? { text: t, kind: 'info' } : t));
@@ -36,4 +37,13 @@ test('suggestions fit the move and always exist', () => {
   assert.equal(fitting(null, view()), null);
   const all = [after({ text: 'x', kind: 'good' }), fitting(view(), view({ phase: 'over' }))].flat();
   assert.ok(all.every((id) => EMOTES[id]));
+});
+
+test('every emote has a drawing and a movement', () => {
+  const art = readFileSync(new URL('../src/emote-art.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/emotes.css', import.meta.url), 'utf8');
+  for (const id of Object.keys(EMOTES)) {
+    assert.ok(art.includes(`\n  ${id}: [`), id);
+    assert.ok(css.includes(`.art-${id} `), id);
+  }
 });

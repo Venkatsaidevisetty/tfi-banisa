@@ -1,10 +1,12 @@
+/* The Telugu lettering font, cut down by vite.config.js to the letters the game shows. */
+@font-face{font-family:Ramabhadra;font-display:swap;font-weight:400;src:url(./generated/ramabhadra.woff2) format("woff2")}
 :root{
   color-scheme:dark;
   --kumkum:#a3122f; --kumkum-deep:#7a0b23; --maroon:#4a0616;
   --turmeric:#ffc226; --peacock:#0d6f73; --peacock-deep:#094e51;
   --stock:#fff6e0; --ink:#33040f;
   --display:"Baloo Tammudu 2 Variable","Arial Black",sans-serif;
-  --telugu:"Ramabhadra","Baloo Tammudu 2 Variable",sans-serif;
+  --telugu:"Ramabhadra",sans-serif;
   /* Both fonts leave room below for Telugu signs, so Latin text sits high in its line.
      This much extra padding on top puts it back in the middle of a box. */
   --mid-display:.54em; --mid-body:.3em;
@@ -254,6 +256,17 @@ button,summary{-webkit-tap-highlight-color:transparent}
 .over .is-ready{color:var(--kumkum)}
 #ready{width:100%;max-width:560px}
 
+/* Phones: the clock stays beside the heading and the buttons share the next line, whatever the width. */
+@media(max-width:759px){
+  .mine .turn-row::before{content:"";order:1;flex-basis:100%;margin-top:-6px}
+  .mine .turn-row button{order:2}
+}
+/* The narrowest iPhones: with 8 players the seats would cover each other and the middle card. */
+@media(max-width:359px){
+  .tabletop{--seat:62px}
+  .table .players li{font-size:13px}
+  .hand-area h2{font-size:21px}
+}
 .next-settings{width:100%;max-width:560px}
 .next-settings .panel label:not(.check){display:flex;align-items:center;justify-content:space-between}
 .next-settings .panel input[type=number]{width:150px;margin-left:8px}

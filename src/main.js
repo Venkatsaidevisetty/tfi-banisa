@@ -1,4 +1,3 @@
-import '@fontsource/ramabhadra';
 import '@fontsource-variable/baloo-tammudu-2';
 import '@fontsource/hind-guntur/latin-500.css';
 import '@fontsource/hind-guntur/latin-700.css';
@@ -13,12 +12,9 @@ import { emoteBar, emotesOn, onSend, seatEmotes, setEmotes, showEmote, suggestEm
 import { signalTurn, soundOn, setSound } from './signal.js';
 import { CREDITS } from './photo-credits.js';
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
-import { castList, castClosed } from './cast-list.js';
 import { markGame, castLocked, LOCK_KEY } from './lock.js';
-import { MOVIES } from './movies.js';
-import { shownTitle } from './match.js';
-import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
-import { hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
+import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './limits.js';
+import { warmUp, hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -260,7 +256,7 @@ function home() {
         h('li', {}, 'Each movie works once per game, unless the host allows repeats.'),
         h('li', {}, 'Empty your hand to finish. The game goes on until 1st, 2nd and 3rd place are decided.'),
         h('li', {}, 'The host can set a time limit. Run out of time on your turn and you draw a card, unless you were just given one. When the game time is up, places go to the fewest cards.'),
-        h('li', {}, `The game checks against ${MOVIES.length} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
+        h('li', {}, `The game checks against ${__FILMS__} popular movies from 2001 onwards. There are no suggestions, but small spelling mistakes and other names for a film are fine. A title it does not know costs nothing.`))),
     castLocked()
       ? h('p', { class: 'hint cast-closed' }, CLOSED)
       : h('a', { class: 'cast-link', href: '#cast' }, `Cast list: all ${CAST_IDS.length} cards and their films`),
@@ -394,7 +390,7 @@ function settingsBox() {
 }
 
 function lobby() {
-  preloadPhotos();
+  preloadPhotos(deckIds(tamil || view.options?.tamil));
   const amHost = isHost();
   const board = amHost && view.screen;
   return h('section', { class: `screen lobby${board ? ' board' : ''}` },
@@ -456,7 +452,11 @@ function choose(id) {
   selected = id === selected ? null : id;
   render();
   // Inside the tap, so that iPhones open the keyboard.
-  if (selected) document.getElementById('movie')?.focus();
+  if (selected) {
+    document.getElementById('movie')?.focus({ preventScroll: true });
+    // Both cards and the movie box are at the top, above the keyboard, however far down the hand this card was.
+    window.scrollTo(0, 0);
+  }
 }
 
 // Makes nodes the children of parent without detaching the ones already there.
@@ -520,6 +520,7 @@ function hintButton(busy) {
 }
 
 function table() {
+  preloadPhotos(deckIds(view.tamil));
   const mine = view.turn === view.me;
   const amHost = isHost();
   const board = amHost && view.screen;
@@ -623,6 +624,15 @@ function over() {
     h('ul', { class: 'history' }, [...view.log].reverse().slice(0, 6).map((entry) => h('li', { class: entry.kind }, entry.text))));
 }
 
+// The cast list needs every film, so it is fetched only when someone opens it.
+let castPage = null;
+function cast() {
+  if (castPage) return castLocked() ? castPage.castClosed(CLOSED) : castPage.castList();
+  import('./cast-list.js').then((page) => { castPage = page; if (!session && !view) render(); },
+    () => toast('The cast list did not load. Check your connection and try again.'));
+  return h('section', { class: 'screen' }, h('p', { class: 'hint' }, 'Loading the cast list…'), h('a', { class: 'cast-link', href: '#' }, '← Back'));
+}
+
 const STATUS = {
   offline: 'You are offline. Reconnecting…',
   silent: 'The host is not answering. Ask them to keep the game tab open.',
@@ -635,7 +645,7 @@ function render() {
   let screen;
   if (!view) screen = session
     ? h('section', { class: 'screen' }, h('p', { class: 'hint' }, `Looking for room ${session.code}…`), h('button', { class: 'link', onclick: leave }, 'Cancel'))
-    : location.hash !== '#cast' ? home() : castLocked() ? castClosed(CLOSED) : castList();
+    : location.hash === '#cast' ? cast() : home();
   else screen = view.phase === 'lobby' ? lobby() : view.phase === 'over' ? over() : table();
   place(app,
     status && h('p', { class: 'banner', role: 'status' }, STATUS[status]), screen);
@@ -657,3 +667,5 @@ if (seat && (!invited || invited === seatCode(seat))) {
   if (seat.host) host(null, seat); else guest(seat.code, seat.name, seat.id);
 } else render();
 refreshIfOld();
+// The first screen is up. Fetch what the next tap needs, and for someone invited to a game, the photos too.
+warmUp(!invited).then(() => { if (invited) preloadPhotos(deckIds(false)); });
