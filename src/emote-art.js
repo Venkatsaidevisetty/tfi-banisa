@@ -53,7 +53,7 @@ const ART = {
   // Moved to tears by someone just like you.
   hint: [group('heart', path('M97 32q-14-10-10-18 5-7 10 1 5-8 10-1 4 8-10 18Z', '#d81e5b')),
     head(path('M38 50q7-6 14-2M82 50q-7-6-14-2'), dots, '<g fill="#fff"><circle cx="49" cy="58" r="2"/><circle cx="75" cy="58" r="2"/></g>', path('M49 80q11 9 22 0')),
-    group('tear', at(39, 78, drop)), group('point', at(24, 98, fist, -25), path('M22 87q-3-13 3-13t4 13', '#ffc226')), group('chest', at(74, 101, palm, -70))],
+    group('tear', at(39, 78, drop)), group('point', at(22, 96, palm, -20)), group('chest', at(74, 101, palm, -70))],
   // Decided. The glasses come down and that is that.
   commit: [head(path('M40 60h12M68 60h12'), path('M48 80q13 7 24-3')),
     group('shades', path('M31 53h58l-3 11q-2 8-12 8-9 0-12-13h-4q-3 13-12 13-10 0-12-8Z', INK), '<path d="M40 58l5 8M70 58l5 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'),
