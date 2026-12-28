@@ -10,8 +10,8 @@ const seated = (n = 3) => {
 };
 const table = (n, options = {}) => {
   const game = seated(n);
-  engine.start(game, 5, Math.random, false, false, { now: 0, ...options });
   game.autoDraw = false; // only the cards each trick costs are counted
+  engine.start(game, 5, Math.random, false, false, { now: 0, ...options });
   return game;
 };
 const wait = (game, seconds) => { for (let i = 0; i < seconds; i++) engine.tick(game, game.clockAt + 1000); };
