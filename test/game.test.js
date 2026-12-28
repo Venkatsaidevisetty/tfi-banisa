@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
-import { findMovie, otherFilm, titleWithYear, shownTitle, suggestTitles } from '../src/match.js';
+import { findMovie, otherFilm, shownTitle, suggestTitles } from '../src/match.js';
 import * as engine from '../src/engine.js';
 
 test('movie data is consistent', () => {
@@ -191,9 +191,12 @@ test('dubbed films answer to both their Telugu and original titles', () => {
   assert.equal(findMovie('Khiladi', ['ravi']).year, 2022);
 });
 
-test('a title shows its year once', () => {
-  assert.equal(titleWithYear(findMovie('Dookudu')), 'Dookudu (2011)');
-  assert.equal(titleWithYear(findMovie('Kushi', ['pk'])), 'Kushi (2001)');
+test('no year is shown or searchable', () => {
+  assert.equal(shownTitle(findMovie('Dookudu')), 'Dookudu');
+  for (const typed of ['2001', '2010', '2015', '2023', 'Kushi 2', 'Singam (2010)', 'Khushi 2023']) {
+    assert.ok(suggestTitles(typed, 50).every((name) => !/\(\d{4}\)/.test(name)), typed);
+  }
+  for (const typed of ['2015', 'Singam (2010)', 'Khushi 2023']) assert.deepEqual(suggestTitles(typed), [], typed);
 });
 
 test('spellings, short names and Telugu script find the film', () => {

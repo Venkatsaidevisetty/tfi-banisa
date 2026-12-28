@@ -94,15 +94,17 @@ function search(input, cast, used = []) {
   return movie ? { movie } : {};
 }
 export const findMovie = (input, cast = [], used = []) => search(input, cast, used).movie || null;
-export const otherFilm = (input) => search(input, []).other || null;
+export const otherFilm = (input) => search(input, []).other?.replace(/ \(\d{4}\)$/, '') || null;
 
-// The name as players see it while typing: no year.
+// The name as players see it. No year is ever shown: it gives answers away.
 export const shownTitle = bare;
 
-// Films that share a title already carry the year in it.
-export const titleWithYear = (movie) => (/ \(\d{4}\)$/.test(movie.title) ? movie.title : `${movie.title} (${movie.year})`);
-
-const keys = MOVIES.map((movie) => ({ movie, plain: names.get(movie).map(squash), sounds: names.get(movie).map(sound) }));
+// Suggestions cannot be searched by year either, so it is dropped from every name they look through.
+const undated = (name, year) => name.replace(new RegExp(`\\s*(\\(\\d{4}\\)|\\b${year})$`), '') || name;
+const keys = MOVIES.map((movie) => {
+  const list = names.get(movie).map((name) => undated(name, movie.year));
+  return { movie, plain: list.map(squash), sounds: list.map(sound) };
+});
 export function suggestTitles(input, limit = 6) {
   const key = squash(input);
   if (key.length < 2) return [];

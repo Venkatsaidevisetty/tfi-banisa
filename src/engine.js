@@ -1,7 +1,7 @@
 // Pure game rules. The host's browser owns the state; everyone else gets viewFor().
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { MOVIES } from './movies.js';
-import { findMovie, otherFilm, titleWithYear, shownTitle } from './match.js';
+import { findMovie, otherFilm, shownTitle } from './match.js';
 
 export const MAX_PLAYERS = 8;
 export const HAND_SIZES = [5, 7, 9];
@@ -232,6 +232,11 @@ export function tick(game, now = Date.now(), random = Math.random) {
   return false;
 }
 
+const words = (title) => {
+  const n = title.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
+  return `${n} ${n === 1 ? 'word' : 'words'}`;
+};
+
 // Once each turn, a player can ask which card to play. Only they see the answer.
 export function hint(game, id, turnNo, random = Math.random) {
   const error = turnError(game, id, turnNo);
@@ -244,7 +249,7 @@ export function hint(game, id, turnNo, random = Math.random) {
     && player.hand.some((c) => m.cast.includes(c)));
   const card = movie && player.hand.find((c) => movie.cast.includes(c));
   player.hint = { turnNo, card: card || null, text: movie
-    ? `Hint: play ${CAST[card].name}. The film is from ${movie.year} and starts with "${movie.title[0]}".`
+    ? `Hint: play ${CAST[card].name}. The film starts with "${movie.title[0]}" and its name has ${words(shownTitle(movie))}.`
     : 'Hint: none of your cards can match this one. Pass and draw.' };
   player.hints = (player.hints || 0) + 1;
   const held = player.hand.length;
@@ -277,7 +282,7 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   if (!game.reuse && game.usedMovies.includes(movie.title)) return `${shownTitle(movie)} was already used in this game.`;
   const absent = [card, middle].filter((c) => !movie.cast.includes(c)).map((c) => CAST[c].name);
   if (absent.length) {
-    note(game, `${player.name} tried ${CAST[card].name} with ${movie.title}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
+    note(game, `${player.name} tried ${CAST[card].name} with ${shownTitle(movie)}. Our cast list does not have ${absent.join(' or ')} in it. One card drawn.`, 'bad');
     miss(game, player, random);
     settle(game, random);
     return null;
@@ -286,7 +291,7 @@ export function play(game, id, turnNo, card, title, random = Math.random) {
   game.pile.push(card);
   game.usedMovies.push(movie.title);
   game.misses = 0;
-  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${titleWithYear(movie)}.`, 'good');
+  note(game, `${player.name} matched ${CAST[card].name} and ${CAST[middle].name} in ${shownTitle(movie)}.`, 'good');
   if (!player.hand.length) {
     player.place = finished(game).length + 1;
     note(game, `${player.name} finished ${ordinal(player.place)}!`, 'good');

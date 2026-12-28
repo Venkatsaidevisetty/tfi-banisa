@@ -2,6 +2,7 @@
 // Built from cast.js, movies.js and the photos at run time, so it never needs editing when they change.
 import { CAST, CAST_IDS, TAMIL_IDS } from './cast.js';
 import { MOVIES } from './movies.js';
+import { shownTitle } from './match.js';
 import { createCard, hasPhoto } from './cards.js';
 
 const GROUPS = [['hero', 'Heroes'], ['heroine', 'Heroines'], ['support', 'Supporting cast']];
@@ -15,11 +16,13 @@ const el = (tag, className, ...children) => {
 
 function entry(id) {
   const person = CAST[id];
-  const films = MOVIES.filter((m) => m.cast.includes(id)).sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+  const films = MOVIES.filter((m) => m.cast.includes(id));
+  // By name, and without years: the order or the year would give answers away.
+  const titles = [...new Set(films.map(shownTitle))].sort((a, b) => a.localeCompare(b));
   const notes = [person.te, person.title, TAMIL_IDS.includes(id) && person.title !== 'Tamil star' && 'Tamil star', !hasPhoto(id) && 'no photo yet'];
   const list = el('details', '',
     el('summary', '', `${films.length} ${films.length === 1 ? 'film' : 'films'}`),
-    el('ol', '', ...films.map((m) => el('li', '', /\(\d{4}\)$/.test(m.title) ? m.title : `${m.title} (${m.year})`))));
+    el('ol', '', ...titles.map((title) => el('li', '', title))));
   const item = el('li', 'cast-entry',
     createCard(person),
     el('div', 'cast-info', el('h3', '', person.name), el('p', '', notes.filter(Boolean).join(' · ')), list));

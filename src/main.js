@@ -414,7 +414,7 @@ function table() {
     if (lastLine.textContent !== last.text) lastLine.textContent = last.text;
   }
   usedTitle.textContent = `Movies used (${view.used.length})`;
-  usedList.replaceChildren(...[...view.used].sort().map((title) => h('li', {}, title)));
+  usedList.replaceChildren(...view.used.map((title) => title.replace(/ \(\d{4}\)$/, '')).sort().map((title) => h('li', {}, title)));
   historyList.replaceChildren(...[...view.log].reverse().map((entry) => h('li', { class: entry.kind }, entry.text)));
   place(handArea,
     picking && moveForm(),
