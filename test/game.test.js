@@ -514,3 +514,13 @@ test('the cards are dealt once everyone is ready', () => {
   assert.equal(game.players[0].hand.length >= 7, true);
   assert.ok(game.players.every((p) => !p.ready));
 });
+
+test('after everyone has left, the turn goes to someone who came back', () => {
+  const game = room();
+  engine.start(game, 5);
+  const ids = game.players.map((p) => p.id);
+  ids.forEach((id) => engine.removePlayer(game, id));
+  const away = game.turn;
+  ids.filter((_, i) => i !== away).forEach((id) => engine.returnPlayer(game, id));
+  assert.ok(!game.players[game.turn].left);
+});

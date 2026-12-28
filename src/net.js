@@ -56,7 +56,9 @@ function keepAwake() {
 
 function connect(url) {
   return new Promise((resolve, reject) => {
-    const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30 });
+    // Our own messages must not put off the relay check (reschedulePings), or a connection that died without
+    // closing, as when a phone moves from Wi-Fi to mobile data, is never noticed. This finds it within 15 seconds.
+    const client = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 1000, keepalive: 10, reschedulePings: false, queueQoSZero: false });
     const fail = () => { client.end(true); reject(new Error('Could not reach the game relay.')); };
     const timer = setTimeout(fail, 8000);
     client.once('connect', () => { clearTimeout(timer); reconnectOnReturn(client); resolve(client); });
@@ -64,7 +66,9 @@ function connect(url) {
   });
 }
 
-const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: 1 });
+// Views, moves and pings are repeated anyway, so while offline they are dropped (QoS 0). Queued ones would all
+// arrive at once later and replay old states of the game. Only a goodbye is said once and has to be kept (QoS 1).
+const send = (client, topic, message) => client.publish(topic, JSON.stringify(message), { qos: ['leave', 'refused'].includes(message.type) ? 1 : 0 });
 
 function listen(client, topic, handler) {
   client.subscribe(topic, { qos: 1 });
@@ -79,9 +83,9 @@ function listen(client, topic, handler) {
 function watchOffline(client, onOffline) {
   let timer = null;
   const check = () => {
-    clearTimeout(timer);
-    if (client.connected && navigator.onLine !== false) onOffline(false);
-    else timer = setTimeout(() => onOffline(true), OFFLINE_MS);
+    if (client.connected && navigator.onLine !== false) { clearTimeout(timer); timer = null; onOffline(false); }
+    // Every failed attempt to reconnect ends up here too, and must not start the wait again.
+    else timer ??= setTimeout(() => onOffline(true), OFFLINE_MS);
   };
   client.on('connect', check);
   client.on('close', check);
@@ -181,6 +185,7 @@ export async function hostRoom({ name, saved, screen = false, onView, onError, o
   engine.tick(game); // a reload stops the clock for as long as it took
   const timer = setInterval(broadcast, PING_MS);
   const clock = setInterval(() => {
+    if (!client.connected) return; // nobody can play, so the engine's clock stands still
     const dealt = engine.readyTick(game);
     if (engine.tick(game) || dealt) broadcast();
   }, 1000);
@@ -293,17 +298,22 @@ function save(seat) {
 export function savedSeat(store) {
   try { return JSON.parse(store.getItem(KEY)); } catch { return null; }
 }
+export const seatCode = (seat) => seat?.game?.code || seat?.code;
+// The seat to go back to after a reload. If the host's game went on in another tab since, that is the newer one.
+export function reloadedSeat() {
+  const mine = savedSeat(sessionStorage);
+  const latest = savedSeat(localStorage);
+  return mine?.host && latest?.host && latest.id === mine.id && seatCode(latest) === seatCode(mine) ? latest : mine;
+}
 // After leaving, the same browser gets the same seat if it joins that room again.
 const LEFT_KEY = 'tfi-banisa-left';
 export function rememberLeft(code, id) {
   try { localStorage.setItem(LEFT_KEY, JSON.stringify({ code, id })); } catch { /* private mode */ }
 }
-export function takeLeftId(code) {
+export function leftId(code) {
   try {
     const left = JSON.parse(localStorage.getItem(LEFT_KEY));
-    if (left?.code !== code) return undefined;
-    localStorage.removeItem(LEFT_KEY);
-    return left.id;
+    return left?.code === code ? left.id : undefined;
   } catch { return undefined; }
 }
 export function forgetSeat() {

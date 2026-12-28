@@ -1,4 +1,5 @@
 .movie-cache/
 dist
 dist-e2e
+dist-connect
 node_modules

@@ -21,7 +21,7 @@ jobs:
       matrix:
         browser: [chrome, webkit]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,5 +30,9 @@ jobs:
       - if: matrix.browser == 'webkit'
         run: npx playwright-core install --with-deps webkit
       - run: node test/e2e.js
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - if: always()
+        run: node test/connect.js
         env:
           BROWSER: ${{ matrix.browser }}

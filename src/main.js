@@ -16,7 +16,7 @@ import { markGame, castLocked, LOCK_KEY } from './lock.js';
 import { MOVIES } from './movies.js';
 import { shownTitle } from './match.js';
 import { HAND_SIZES, PLACES, HINTS_PER_CARD, ordinal, TURN_SECONDS, GAME_MINUTES, MAX_TURN_SECONDS, MAX_GAME_MINUTES, maxHand, deckIds } from './engine.js';
-import { hostRoom, joinRoom, savedSeat, forgetSeat, rememberLeft, takeLeftId, possibleCode } from './net.js';
+import { hostRoom, joinRoom, savedSeat, reloadedSeat, seatCode, forgetSeat, rememberLeft, leftId, possibleCode } from './net.js';
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
@@ -125,7 +125,8 @@ function onTaken() {
 }
 
 function leave() {
-  if (session && view && !isHost()) rememberLeft(session.code, session.id);
+  // Before the first answer there is no view, but the seat may be one this browser already had.
+  if (session && (view ? !isHost() : savedSeat(localStorage)?.id === session.id)) rememberLeft(session.code, session.id);
   if (session) markGame(session.code, false);
   session?.close();
   forgetSeat();
@@ -190,10 +191,17 @@ function home() {
     if (code.value.trim().length !== 5) return toast('Room codes have 5 characters.');
     const room = code.value.trim().toUpperCase();
     if (!possibleCode(room)) return toast('That code has a letter or number we never use, such as O, I, L, 0 or 1. Check it with the host.');
-    guest(room, value, takeLeftId(room));
+    // The link opened again in a new tab leads back to this browser's seat, not to a second one. A screen
+    // that runs the room has no seat, so someone can still play in another tab next to it.
+    const seat = savedSeat(localStorage);
+    if (seat && seatCode(seat) === room && !seat.game?.screen) return rejoin(seat);
+    guest(room, value, leftId(room));
   };
   const create = () => { const value = named(); if (value) host(value); };
-  const canRejoin = past && (!invited || invited === (past.game?.code || past.code));
+  const rejoin = (seat) => (seat.host ? host(null, seat) : guest(seat.code, seat.name, seat.id));
+  // This page may have been open for a while, so take the game as it is now.
+  const rejoinPast = () => { const now = savedSeat(localStorage); rejoin(seatCode(now) === seatCode(past) ? now : past); };
+  const canRejoin = past && (!invited || invited === seatCode(past));
 
   return h('section', { class: 'screen home' }, picture(), h('div', { class: 'home-main' },
     h('h1', { class: 'logo' }, 'TFI Banisa'),
@@ -207,8 +215,8 @@ function home() {
       !invited && h('button', { class: 'link', id: 'big-screen', disabled: busy, onclick: () => host(null, null, true) },
         'Use this screen as the table (everyone plays on phones)'),
       !invited && h('div', { class: 'row' }, code, h('button', { disabled: busy, onclick: join }, 'Join')),
-      canRejoin && h('button', { class: 'link', disabled: busy, onclick: () => (past.host ? host(null, past) : guest(past.code, past.name, past.id)) },
-        `Rejoin room ${past.game?.code || past.code}`),
+      canRejoin && h('button', { class: 'link', disabled: busy, onclick: rejoinPast },
+        `Rejoin room ${seatCode(past)}`),
       invited && h('button', { class: 'link', onclick: () => { setUrl(''); render(); } }, 'Start my own room instead')),
     h('details', { class: 'rules' },
       h('summary', {}, 'How to play'),
@@ -546,9 +554,9 @@ window.addEventListener('storage', (e) => { if (e.key === LOCK_KEY && !session &
 window.addEventListener('hashchange', () => { if (!session && !view) { render(); window.scrollTo(0, 0); } });
 
 // Reloading the tab puts you back in your seat.
-const seat = savedSeat(sessionStorage);
+const seat = reloadedSeat();
 const invited = roomFromUrl();
-if (seat && (!invited || invited === (seat.game?.code || seat.code))) {
+if (seat && (!invited || invited === seatCode(seat))) {
   if (seat.host) host(null, seat); else guest(seat.code, seat.name, seat.id);
 } else render();
 refreshIfOld();
