@@ -208,10 +208,10 @@ test('spellings, short names and Telugu script find the film', () => {
 });
 
 test('a film with too few of our cards is named, and costs nothing', () => {
-  assert.equal(otherFilm('mallesham'), 'Mallesham');
+  assert.equal(otherFilm('mangalavaaram'), 'Mangalavaaram');
   const game = room();
   rig(game, 'mahesh', ['sam', 'pk']);
-  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Mallesham'), /do not have two cards/);
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Mangalavaaram'), /do not have two cards/);
   assert.equal(game.players[0].hand.length, 2);
 });
 
@@ -381,7 +381,8 @@ test('a player with no possible match draws automatically', () => {
     const game = table(2);
     game.pile = ['mahesh'];
     game.players[0].hand = [stranger];
-    game.deck = [next, ...game.deck.filter((c) => ![next, stranger, 'mahesh'].includes(c))];
+    game.players[1].hand = ['prakash', 'brahmi']; // someone can play, so the middle card stays
+    game.deck = [next, ...game.deck.filter((c) => ![next, stranger, 'mahesh', 'prakash', 'brahmi'].includes(c))];
     game.autoDraw = true;
     engine.settle(game);
     return game;
@@ -544,7 +545,8 @@ test('a player who waited alone draws automatically once someone is back', () =>
   engine.removePlayer(game, 'p1');
   game.pile = ['mahesh'];
   game.players[0].hand = [stranger];
-  game.deck = ['sam', ...game.deck.filter((c) => !['sam', stranger, 'mahesh'].includes(c))];
+  game.players[1].hand = ['prakash', 'brahmi']; // someone can play, so the middle card stays
+  game.deck = ['sam', ...game.deck.filter((c) => !['sam', stranger, 'mahesh', 'prakash', 'brahmi'].includes(c))];
   game.autoDraw = true;
   engine.returnPlayer(game, 'p1');
   assert.deepEqual(game.players[0].hand, [stranger, 'sam']);
