@@ -78,6 +78,7 @@ const everyName = [
 function closest(input) {
   const plain = squash(input);
   const heard = sound(input);
+  if (heard.length < 3) return []; // "A Aa" has to be typed as it is
   let best = [Infinity, Infinity];
   let found = [];
   for (const name of everyName) {
