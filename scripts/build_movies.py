@@ -123,7 +123,7 @@ qid = lambda url: url.rsplit('/', 1)[-1]
 plain_title = lambda t: re.sub(r'\s*\([^()]*(?:film|series|soundtrack)[^()]*\)$', '', t)
 
 # ---- People ----
-ALL_CARDS = re.findall(r"\['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read())
+ALL_CARDS = re.findall(r"^  \['(\w+)', [\"'](.+?)[\"'], '", open(os.path.join(ROOT, 'src/cast.js')).read(), re.M)
 ORDER = {i: n for n, (i, _) in enumerate(ALL_CARDS)}
 # Tamil films with a Tamil star in the lead that were made in Telugu or released dubbed in it, chosen by
 # hand in tamil-leads.json, by Wikipedia page. Dubbed films carry their Telugu title in
@@ -211,12 +211,14 @@ CURATED = json.load(open(os.path.join(ROOT, 'scripts/curated-titles.json')))
 OTHER_NAMES = json.load(open(os.path.join(ROOT, 'scripts/other-names.json')))
 FILMS = cached('films.json', get_films)
 TEXT = cached('pages.json', lambda: wiki_text(list(FILMS)))
+# Re-cuts of films already in the list. Their names point to the originals in other-names.json.
+RECUTS = {'Baahubali: The Epic'}
 CHOSEN = LEAD_PAGES | set(CURATED)  # these may mention Telugu only further down
 FILM = {}  # by page title, so two links to one page count once
 for t, y in FILMS.items():
     p = TEXT[t]
     # The yearly lists sometimes link to an unrelated page, or to the original in another language.
-    if p and p['page'] not in FILM and ('Telugu' in p['text'][:6000] or p['page'] in CHOSEN) \
+    if p and p['page'] not in FILM and p['page'] not in RECUTS and ('Telugu' in p['text'][:6000] or p['page'] in CHOSEN) \
             and not re.search(r'TV series|film series|franchise', p['page']) \
             and not re.search(r"^'''.{0,400}\b(?:television|web|TV|streaming) series\b", p['text'], re.M):
         # A filmography (year 0) also lists films in other languages, including remakes of Telugu films.
