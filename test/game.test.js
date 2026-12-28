@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAST, CAST_IDS, TAMIL_IDS } from '../src/cast.js';
 import { MOVIES } from '../src/movies.js';
-import { findMovie, otherFilm, shownTitle, suggestTitles } from '../src/match.js';
+import { findMovie, otherFilm, shownTitle } from '../src/match.js';
 import * as engine from '../src/engine.js';
 
 test('movie data is consistent', () => {
@@ -70,7 +70,7 @@ test('a right answer sheds the card and wins on the last one', () => {
 test('a wrong answer costs a card; an unknown or used title costs nothing', () => {
   const game = room();
   rig(game, 'mahesh', ['sam', 'pk']);
-  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Not A Film'), /not in our movie list/);
+  assert.match(engine.play(game, 'a', game.turnNo, 'sam', 'Not A Film'), /No film we know is close/);
   assert.match(engine.play(game, 'b', game.turnNo, 'sam', 'Dookudu'), /not your turn/);
   assert.match(engine.play(game, 'a', game.turnNo - 1, 'sam', 'Dookudu'), /over/);
   assert.equal(game.players[0].hand.length, 2);
@@ -191,12 +191,8 @@ test('dubbed films answer to both their Telugu and original titles', () => {
   assert.equal(findMovie('Khiladi', ['ravi']).year, 2022);
 });
 
-test('no year is shown or searchable', () => {
-  assert.equal(shownTitle(findMovie('Dookudu')), 'Dookudu');
-  for (const typed of ['2001', '2010', '2015', '2023', 'Kushi 2', 'Singam (2010)', 'Khushi 2023']) {
-    assert.ok(suggestTitles(typed, 50).every((name) => !/\(\d{4}\)/.test(name)), typed);
-  }
-  for (const typed of ['2015', 'Singam (2010)', 'Khushi 2023']) assert.deepEqual(suggestTitles(typed), [], typed);
+test('no year is shown', () => {
+  for (const movie of MOVIES) assert.doesNotMatch(shownTitle(movie), /\(\d{4}\)/);
 });
 
 test('spellings, short names and Telugu script find the film', () => {
@@ -453,14 +449,40 @@ test('every third hint adds a card, counted afresh each game', () => {
   assert.equal(engine.viewFor(game, 'a').hints, 0);
 });
 
-test('suggestions have no years and offer a shared name once', () => {
-  for (const typed of ['kus', 'puli', 'darling', 'don', 'super']) {
-    const names = suggestTitles(typed, 20);
-    assert.ok(names.every((n) => !/\(\d{4}\)/.test(n)), typed);
-    assert.equal(new Set(names).size, names.length, typed);
-  }
-  assert.ok(suggestTitles('kushi').includes('Kushi'));
+test('every film is found by the name players see', () => {
   for (const movie of MOVIES) assert.ok(findMovie(shownTitle(movie), movie.cast), movie.title);
+});
+
+test('misspelled titles are corrected, with more slack for long ones', () => {
+  for (const [typed, title] of [
+    ['Bahubli', 'Baahubali: The Beginning'], ['Magadhera', 'Magadheera'], ['Dhookudu', 'Dookudu'], ['Pokkiri', 'Pokiri'],
+    ['Atharintiki Dharedi', 'Attarintiki Daredi'], ['Rangastallam', 'Rangasthalam'], ['Janata Garage', 'Janatha Garage'],
+    ['Race Guram', 'Race Gurram'], ['Bomarillu', 'Bommarillu'], ['Manmadudu', 'Manmadhudu'], ['Vakel Saab', 'Vakeel Saab'],
+    ['Seetamma vakitlo sirimale chetu', 'Seethamma Vakitlo Sirimalle Chettu'], ['Brundavanam', 'Brindavanam'],
+    ['Gunde Jari Galanthayyinde', 'Gunde Jaari Gallanthayyinde'],
+  ]) assert.equal(findMovie(typed)?.title, title, typed);
+});
+
+test('words that are not titles are not turned into films', () => {
+  for (const typed of ['stale', 'runner', 'banana', 'table', 'window', 'computer', 'elephant', 'hospital', 'holiday',
+    'asdfgh', 'qwerty', 'zzzzzz', 'kmler', 'aaaa', 'xyz', 'good morning', 'blue table lamp', 'some random film', 'abcdefghijkl']) {
+    assert.equal(findMovie(typed), null, `${typed} became ${findMovie(typed)?.title}`);
+  }
+});
+
+test('a guess is corrected to the closest title, not to the one that fits the cards', () => {
+  // Every misspelling must give the same film whatever cards are on the table.
+  for (const typed of ['Magadhera', 'Race Guram', 'Vakel Saab', 'Brundavanam']) {
+    const film = findMovie(typed);
+    for (const cards of [['mahesh', 'sam'], ['pk', 'brahmi'], ['prabhas', 'anushka']]) assert.equal(findMovie(typed, cards), film, typed);
+  }
+});
+
+test('everyone sees which film a misspelled title was taken for', () => {
+  const game = room();
+  rig(game, 'mahesh', ['sam', 'pk']);
+  assert.equal(engine.play(game, 'a', game.turnNo, 'sam', 'Dhookudu'), null);
+  assert.ok(game.log.some((entry) => entry.text.includes('in Dookudu (typed "Dhookudu")')));
 });
 
 test('a shared name picks the film with both cards, and each film still works once', () => {
