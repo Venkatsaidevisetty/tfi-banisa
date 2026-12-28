@@ -169,9 +169,8 @@ try {
       || document.querySelector('.over'), [before, seen.toString()]);
     if (turns === 2 || turns === 4) {
       // The pointer on every table is closest to the seat of whoever has the turn.
-      await host.waitForTimeout(800);
       for (const p of pages) {
-        assert.ok(await p.evaluate(() => {
+        await p.waitForFunction(() => {
           const middle = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
           const arrow = document.querySelector('.pointer svg');
           // A busy test browser may not have drawn the turn yet, so jump to where it ends.
@@ -180,7 +179,7 @@ try {
           const [x, y] = middle(arrow);
           const away = (el) => { const [a, b] = middle(el); return Math.hypot(a - x, b - y); };
           return [...document.querySelectorAll('.tabletop .players li')].sort((a, b) => away(a) - away(b))[0].classList.contains('turn');
-        }), 'the pointer is not at the current player');
+        }, null, { timeout: 5000 }).catch(() => assert.fail('the pointer is not at the current player'));
       }
     }
     if (turns === 2) { await shot(page, 'table-after'); await shot(pages.find((p) => p !== page), 'table'); }
@@ -282,7 +281,18 @@ try {
   assert.equal(await tv.locator('.players li').count(), 2);
   await shot(tv, 'screen-lobby');
   // Ready from the phones deals the cards; changing your mind stops the countdown.
-  await tv.selectOption('#hand-size', '7');
+  // With a screen as host, a phone changes the settings and everyone sees it. A change takes Ready back.
+  await phones[0].click('#ready');
+  await tv.waitForSelector('text=1 of 2 ready');
+  await phones[1].check('#tamil');
+  await tv.waitForSelector('#tamil:checked');
+  await tv.waitForSelector('text=0 of 2 ready');
+  await phones[0].waitForSelector('#tamil:checked');
+  await phones[1].uncheck('#tamil');
+  await tv.waitForSelector('#tamil:not(:checked)');
+  await phones[1].selectOption('#hand-size', '7');
+  await tv.waitForFunction(() => document.querySelector('#hand-size').value === '7');
+  await phones[0].waitForSelector('#ready:has-text("I\'m ready")');
   await phones[0].click('#ready');
   await tv.waitForSelector('text=1 of 2 ready');
   await phones[1].click('#ready');

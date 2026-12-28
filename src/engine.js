@@ -53,11 +53,17 @@ export function removePlayer(game, id, random = Math.random) {
   }
 }
 
-export function returnPlayer(game, id) {
+export function returnPlayer(game, id, random = Math.random) {
   const player = game.players.find((p) => p.id === id);
   if (!player?.left) return;
+  const waiting = playing(game).length < 2; // nobody was drawn for while there was no one to play against
   player.left = false;
   note(game, `${player.name} is back.`);
+  if (game.phase !== 'playing') return;
+  // If everyone had left, the turn may still be with someone who is away.
+  const away = game.players[game.turn].left;
+  if (away) nextTurn(game);
+  if (away || waiting) settle(game, random);
 }
 
 export function shuffle(list, random = Math.random) {
@@ -327,9 +333,22 @@ export function backToLobby(game) {
 // Between games everyone marks themselves ready, and the cards are dealt once all of them have.
 export const DEAL_DELAY_MS = 3000; // long enough to change your mind, or for a late friend to join
 
-// The settings the next deal will use, as the host has them on screen.
-export function setOptions(game, options) {
-  game.options = { ...game.options, ...options };
+// The settings the next deal will use. Changing one takes everyone's Ready back, so that nobody
+// is dealt into settings they have not seen. They are fixed while a game runs.
+const OPTION_CHECKS = {
+  handSize: (v) => HAND_SIZES.includes(v),
+  reuse: (v) => typeof v === 'boolean',
+  tamil: (v) => typeof v === 'boolean',
+  turnSeconds: (v) => validLimit(v, MAX_TURN_SECONDS),
+  gameMinutes: (v) => validLimit(v, MAX_GAME_MINUTES),
+};
+export function setOptions(game, patch) {
+  if (game.phase === 'playing') return;
+  const changed = Object.entries(patch || {}).filter(([key, value]) => OPTION_CHECKS[key]?.(value) && game.options?.[key] !== value);
+  if (!changed.length) return;
+  game.options = { ...game.options, ...Object.fromEntries(changed) };
+  game.players.forEach((p) => { p.ready = false; });
+  game.dealAt = null;
 }
 
 export function setReady(game, id, ready) {

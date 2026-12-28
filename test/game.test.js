@@ -514,3 +514,67 @@ test('the cards are dealt once everyone is ready', () => {
   assert.equal(game.players[0].hand.length >= 7, true);
   assert.ok(game.players.every((p) => !p.ready));
 });
+
+test('when everyone left and one comes back, the turn does not stay with someone who is away', () => {
+  const game = table(3);
+  for (const id of ['p1', 'p2', 'p0']) engine.removePlayer(game, id);
+  engine.returnPlayer(game, 'p1');
+  assert.equal(game.turn, 1);
+  engine.returnPlayer(game, 'p2');
+  assert.equal(game.players[game.turn].left, false);
+  assert.equal(game.turn, 1, 'a second return does not take the turn away');
+});
+
+test('a player who waited alone draws automatically once someone is back', () => {
+  const films = (a, b) => MOVIES.some((m) => m.cast.includes(a) && m.cast.includes(b));
+  const stranger = CAST_IDS.find((id) => id !== 'mahesh' && !TAMIL_IDS.includes(id) && !films(id, 'mahesh'));
+  const game = table(2);
+  engine.removePlayer(game, 'p1');
+  game.pile = ['mahesh'];
+  game.players[0].hand = [stranger];
+  game.deck = ['sam', ...game.deck.filter((c) => !['sam', stranger, 'mahesh'].includes(c))];
+  game.autoDraw = true;
+  engine.returnPlayer(game, 'p1');
+  assert.deepEqual(game.players[0].hand, [stranger, 'sam']);
+  assert.match(engine.viewFor(game, 'p0').notice, /You can play it/);
+});
+
+test('coming back does not disturb the turn being played', () => {
+  const game = table(3);
+  engine.removePlayer(game, 'p2');
+  game.players[0].notice = 'Kept';
+  const { turnNo } = game;
+  engine.returnPlayer(game, 'p2');
+  assert.equal(game.turnNo, turnNo);
+  assert.equal(game.players[0].notice, 'Kept');
+});
+
+test('films that sound alike are told apart by the two cards', () => {
+  for (const [typed, cards, title] of [
+    ['Dada', ['chay', 'kajal'], 'Dhada'], ['Dhada', ['balayya', 'kajal'], 'Dada'],
+    ['Khakee', ['nassar', 'jayasudha'], 'Kaki'], ['Bhimaa', ['trisha', 'vikram'], 'Bheemaa'], ['Bheemaa', ['gopi', 'vk'], 'Bhimaa'],
+    ['Mass', ['nag', 'sunil'], 'Mass'], ['Maas', ['nag', 'sunil'], 'Mass'],
+  ]) assert.equal(findMovie(typed, cards)?.title, title, `${typed} with ${cards}`);
+  assert.equal(findMovie('Dada').title, 'Dada');
+  // Numbers still matter, whatever the cards.
+  assert.equal(findMovie('Ponniyin Selvan: I', ['trisha', 'karthi']).title, 'Ponniyin Selvan: I');
+});
+
+test('other common spellings and short names find the film', () => {
+  for (const [typed, title] of [
+    ['Oopri', 'Oopiri'], ['Dushera', 'Dasara'], ['Dussehra', 'Dasara'], ['Laxyam', 'Lakshyam'], ['Vuppena', 'Uppena'],
+    ['Venki', 'Venky'], ['Evadu', 'Yevadu'], ['Warrior', 'The Warriorr'], ['SVP', 'Sarkaru Vaari Paata'], ['SLN', 'Sarileru Neekevvaru'],
+  ]) assert.equal(findMovie(typed)?.title, title, typed);
+});
+
+test('changing a setting takes Ready back, and settings are fixed during a game', () => {
+  const game = room();
+  game.players.forEach((p) => engine.setReady(game, p.id, true));
+  engine.setOptions(game, { tamil: true, handSize: 99, junk: 1 });
+  assert.equal(game.options.tamil, true);
+  assert.equal(game.options.handSize, 5);
+  assert.ok(game.players.every((p) => !p.ready));
+  engine.start(game);
+  engine.setOptions(game, { tamil: false });
+  assert.equal(game.options.tamil, true);
+});
